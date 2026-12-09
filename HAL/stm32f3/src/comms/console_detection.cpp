@@ -3,12 +3,14 @@
 #include "core/pinout.hpp"
 #include "gpio.hpp"
 #include "joybus_gc.hpp"
+#include "joybus_n64.hpp"
 
 #include <config.pb.h>
 
 /* The Frame1's joybus pin shares a USB-C data line with the USB PHY through an analog switch. At
  * power-on the switch is in the console position and the line level tells the two apart: a USB
- * host's 15k pull-downs hold it low, a console idles it high and sends probe commands.
+ * host's 15k pull-downs hold it low, a console idles it high and sends probe commands. Consoles
+ * are tried in the RP2040 order: GameCube, then N64.
  *
  * Returns COMMS_BACKEND_XINPUT for "USB host", the same convention as HAL/pico. */
 CommunicationBackendId detect_console(const Pinout &pinout) {
@@ -34,11 +36,18 @@ CommunicationBackendId detect_console(const Pinout &pinout) {
             return COMMS_BACKEND_XINPUT;
         }
 
-        GamecubeConsole probe(pin);
-        bool found = probe.Detect();
+        GamecubeConsole gc_probe(pin);
+        bool found = gc_probe.Detect();
         gpio::init_pin(pin, gpio::GpioMode::GPIO_INPUT_PULLUP);
         if (found) {
             return COMMS_BACKEND_GAMECUBE;
+        }
+
+        N64Console n64_probe(pin);
+        found = n64_probe.Detect();
+        gpio::init_pin(pin, gpio::GpioMode::GPIO_INPUT_PULLUP);
+        if (found) {
+            return COMMS_BACKEND_N64;
         }
     }
     return COMMS_BACKEND_XINPUT;

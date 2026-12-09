@@ -10,13 +10,16 @@ HAL/stm32f3/
   src/startup.c              reset handler, vector table
   src/board.cpp              clocks, TIM2/DWT timebase, ROM DFU jump, C runtime glue
   src/gpio.cpp               pin config (pins encoded as port*16 + n, PA(n)..PF(n) macros)
+  src/joybus.cpp             joybus line layer and the PD3 interrupt, shared by GameCube and N64
   src/joybus_gc.cpp          GameCube protocol, interrupt driven
+  src/joybus_n64.cpp         N64 protocol, interrupt driven
+  src/usb_xinput.cpp         XInput class driver
   src/usb.cpp                TinyUSB glue: D+ pull-up hook, IRQ handlers, HID/CDC helpers
   src/usb_descriptors.cpp    HID (gamepad + keyboard) and CDC (configurator) descriptors
   src/flash.cpp              internal flash erase/program
   src/core/Persistence.cpp   config storage
   src/core/KeyboardMode.cpp  keyboard modes on the HID keyboard report
-  src/comms/*.cpp            backends (GameCube, DInput, configurator), backend_init, console detection
+  src/comms/*.cpp            backends (GameCube, N64, XInput, DInput, Switch, configurator), backend_init, console detection
   ld/                        linker scripts (common.ld + stm32f303xe.ld)
   tinyusb/                   TinyUSB 0.17.0 (vendored, MIT)
   include/cmsis/             CMSIS core + ST device headers (vendored)
@@ -86,7 +89,7 @@ the endpoint is free (1 kHz).
 
 ## Joybus
 
-`HAL/stm32f3/src/joybus_gc.cpp`. The pin is an open-drain output with the pull-up on: writing 1
+`HAL/stm32f3/src/joybus.cpp` (line layer) and `joybus_gc.cpp` / `joybus_n64.cpp` (protocols). The pin is an open-drain output with the pull-up on: writing 1
 releases it to the console's pull-up, and IDR still reads the true line level. Timing uses the DWT
 cycle counter (72 cycles/µs), and the bit loops run from SRAM (`.ramfunc`) so flash wait states
 can't add jitter.
@@ -108,13 +111,17 @@ the stock firmware. The F303 has no internal D+ pull-up, so TinyUSB's `dcd_conne
 by the platform and calls the board's `board_usb_pullup()` hook. `usb_init()` waits 1 s between
 initialising the stack and connecting.
 
-Two personalities, chosen at boot:
+Four personalities, chosen at boot:
 
 * **HID** (DInput backend): one interface, report 1 = gamepad (TUGamepad layout, so the HayBox
   Dolphin profile works), report 2 = 6KRO keyboard for keyboard modes.
 * **CDC** (configurator backend): a serial port.
-
-XInput and Switch backends aren't implemented yet and fall back to DInput.
+* **XINPUT** (XInput backend): a wired Xbox 360 controller (`0738:4726`, the RP2040 build's IDs):
+  one vendor-class interface with interrupt IN/OUT endpoints, driven by a small TinyUSB class
+  driver ported from Adafruit_TinyUSB_XInput (`usb_xinput.cpp`), plus a Microsoft OS 2.0
+  descriptor so Windows binds its XUSB driver automatically.
+* **SWITCH** (Nintendo Switch backend): a HORI Pokken Controller (`0F0D:0092`) with the RP2040
+  NintendoSwitchBackend's report descriptor.
 
 ## Console detection and backends
 

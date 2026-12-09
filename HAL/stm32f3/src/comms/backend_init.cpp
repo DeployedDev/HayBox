@@ -3,6 +3,9 @@
 #include "comms/ConfiguratorBackend.hpp"
 #include "comms/DInputBackend.hpp"
 #include "comms/GamecubeBackend.hpp"
+#include "comms/N64Backend.hpp"
+#include "comms/NintendoSwitchBackend.hpp"
+#include "comms/XInputBackend.hpp"
 #include "core/CommunicationBackend.hpp"
 #include "core/config_utils.hpp"
 #include "core/mode_selection.hpp"
@@ -105,10 +108,16 @@ void init_primary_backend(
             primary_backend =
                 new GamecubeBackend(inputs, input_sources, input_source_count, pinout.joybus_data);
             break;
-        // Not implemented on this platform yet; they fall back to DInput so the controller still
-        // works over USB.
+        case COMMS_BACKEND_N64:
+            primary_backend =
+                new N64Backend(inputs, input_sources, input_source_count, pinout.joybus_data);
+            break;
         case COMMS_BACKEND_XINPUT:
+            primary_backend = new XInputBackend(inputs, input_sources, input_source_count);
+            break;
         case COMMS_BACKEND_NINTENDO_SWITCH:
+            primary_backend = new NintendoSwitchBackend(inputs, input_sources, input_source_count);
+            break;
         case COMMS_BACKEND_DINPUT:
             primary_backend = new DInputBackend(inputs, input_sources, input_source_count);
             break;

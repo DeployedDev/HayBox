@@ -88,16 +88,34 @@ const Config default_config = {
             .keyboard_mode_config = 1,
         },
     },
-    // Only the backends this platform implements. DInput is the default USB backend (no XInput
-    // yet); the console backend is picked automatically by console detection.
-    .communication_backend_configs_count = 3,
+    // The RP2040 defaults minus NES and SNES, which this platform doesn't implement (the Frame1
+    // has no NES/SNES lines). XInput is the default USB backend; hold Z for DInput, X for
+    // Nintendo Switch, C-Down for the configurator. The console backend is picked by console
+    // detection.
+    .communication_backend_configs_count = 6,
     .communication_backend_configs = {
         CommunicationBackendConfig {
-            .backend_id = COMMS_BACKEND_DINPUT,
+            .backend_id = COMMS_BACKEND_XINPUT,
             .default_mode_config = 1,
         },
         CommunicationBackendConfig {
+            .backend_id = COMMS_BACKEND_DINPUT,
+            .default_mode_config = 1,
+            .activation_binding_count = 1,
+            .activation_binding = { BTN_RF3 },
+        },
+        CommunicationBackendConfig {
+            .backend_id = COMMS_BACKEND_NINTENDO_SWITCH,
+            .default_mode_config = 3,
+            .activation_binding_count = 1,
+            .activation_binding = { BTN_RF2 },
+        },
+        CommunicationBackendConfig {
             .backend_id = COMMS_BACKEND_GAMECUBE,
+            .default_mode_config = 1,
+        },
+        CommunicationBackendConfig {
+            .backend_id = COMMS_BACKEND_N64,
             .default_mode_config = 1,
         },
         CommunicationBackendConfig {

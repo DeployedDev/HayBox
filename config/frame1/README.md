@@ -37,8 +37,10 @@ Same behaviour as HayBox's RP2040 builds on the `configurator` branch:
 
 | | |
 |---|---|
-| Console | GameCube/Wii detected automatically (also works through a GameCube controller adapter). |
-| USB | DInput gamepad (+ keyboard for keyboard modes). Dolphin profile: [dolphin/HayBox_Frame1_DInput.ini](dolphin/HayBox_Frame1_DInput.ini). XInput/Switch not implemented yet (fall back to DInput). |
+| Console | GameCube/Wii and N64 detected automatically (GameCube also works through a GameCube controller adapter). |
+| USB (default) | XInput (wired Xbox 360 controller, `0738:4726`). |
+| Hold **Z** on plug-in | DInput gamepad (+ keyboard for keyboard modes). Dolphin profile: [dolphin/HayBox_Frame1_DInput.ini](dolphin/HayBox_Frame1_DInput.ini). |
+| Hold **X** on plug-in | Nintendo Switch (wired HORI Pokken Controller, `0F0D:0092`); starts in Ultimate mode. |
 | Hold **Start** on plug-in | Update mode: the STM32 ROM DFU bootloader. |
 | Hold **C-Down** on plug-in | Configurator mode: a USB serial port for the HayBox web configurator. Settings are saved in flash. |
 | `Mod X + Start + L / Left / Down / Right / B` | Melee / Project M / Ultimate / FGC / Rivals mode |
@@ -68,4 +70,4 @@ at 2 kHz, the same as the RP2040 build.
 | Boot stub, web firmware update (incl. first install over an old `0x08000000` build) | Verified on hardware (Chrome, Windows) and in the emulator |
 | Frame1 Heavy | Works (reported by a Heavy owner); developed on a Light |
 | Switching from the original firmware (behind the factory bootloader) | Verified on hardware with stock 2.3.1 behind a stand-in for the newer units' factory bootloader; Frame1's real bootloader not yet exercised. 2024 units enter update mode through a DFU bootloader of their own ("STM32 DownLoad Firmware Update"), which the web updater refuses for now (see [docs/flashing.md](docs/flashing.md)) |
-| XInput, Switch, N64 backends | Not implemented |
+| XInput, Switch, N64 backends | Implemented; not yet verified on hardware |
