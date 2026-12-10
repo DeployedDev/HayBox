@@ -46,6 +46,12 @@ Same behaviour as HayBox's RP2040 builds on the `configurator` branch:
 | `Mod X + Start + L / Left / Down / Right / B` | Melee / Project M / Ultimate / FGC / Rivals mode |
 | `Mod Y + Start + L` | Keyboard mode (USB) |
 
+**Updating from a build without XInput:** the default USB mode is stored in the saved settings, so
+a controller that already ran an earlier build stays on DInput (and has no Z/X holds) until its
+settings are reset or changed in the configurator. To reset them to the new defaults, enter
+update mode and blank the settings area, e.g. with `dfu-util -a 0 -s 0x08078000 -D blank.bin`
+where `blank.bin` is 32 KB of `0xFF` (`head -c 32768 /dev/zero | tr '\0' '\377' > blank.bin`).
+
 Melee mode runs CarVac's `MeleeLimits` (travel time, coordinate fuzzing, SDI/pivot/crouch limits)
 at 2 kHz, the same as the RP2040 build.
 

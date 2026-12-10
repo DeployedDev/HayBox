@@ -21,7 +21,7 @@ enum {
 };
 
 #define BOS_TOTAL_LEN (TUD_BOS_DESC_LEN + TUD_BOS_MICROSOFT_OS_DESC_LEN)
-#define MS_OS_20_DESC_LEN 0xB2
+#define MS_OS_20_DESC_LEN 0x1E
 
 static const uint8_t desc_bos[] = {
     TUD_BOS_DESCRIPTOR(BOS_TOTAL_LEN, 1),
@@ -34,36 +34,12 @@ static const uint8_t desc_ms_os_20[MS_OS_20_DESC_LEN] = {
     U16_TO_U8S_LE(0x000A), U16_TO_U8S_LE(MS_OS_20_SET_HEADER_DESCRIPTOR),
     U32_TO_U8S_LE(0x06030000), U16_TO_U8S_LE(MS_OS_20_DESC_LEN),
 
-    // Configuration subset header: length, type, configuration index, reserved, total length
-    U16_TO_U8S_LE(0x0008), U16_TO_U8S_LE(MS_OS_20_SUBSET_HEADER_CONFIGURATION),
-    0, 0, U16_TO_U8S_LE(MS_OS_20_DESC_LEN - 0x0A),
-
-    // Function subset header: length, type, first interface (the XInput interface is 0),
-    // reserved, subset length
-    U16_TO_U8S_LE(0x0008), U16_TO_U8S_LE(MS_OS_20_SUBSET_HEADER_FUNCTION),
-    0, 0, U16_TO_U8S_LE(MS_OS_20_DESC_LEN - 0x0A - 0x08),
-
-    // Compatible ID descriptor: length, type, compatible ID "XUSB20", sub-compatible ID
+    // Compatible ID for the whole (non-composite) device: "XUSB10", the wired Xbox 360
+    // controller, which Windows' xusb22.inf matches as USB\MS_COMP_XUSB10. Function subsets are
+    // only honoured on composite devices.
     U16_TO_U8S_LE(0x0014), U16_TO_U8S_LE(MS_OS_20_FEATURE_COMPATBLE_ID),
-    'X', 'U', 'S', 'B', '2', '0', 0x00, 0x00,
+    'X', 'U', 'S', 'B', '1', '0', 0x00, 0x00,
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-
-    // Registry property descriptor: length, type, REG_MULTI_SZ, name length,
-    // "DeviceInterfaceGUIDs\0" in UTF-16
-    U16_TO_U8S_LE(MS_OS_20_DESC_LEN - 0x0A - 0x08 - 0x08 - 0x14),
-    U16_TO_U8S_LE(MS_OS_20_FEATURE_REG_PROPERTY), U16_TO_U8S_LE(0x0007),
-    U16_TO_U8S_LE(0x002A),
-    'D', 0x00, 'e', 0x00, 'v', 0x00, 'i', 0x00, 'c', 0x00, 'e', 0x00, 'I', 0x00,
-    'n', 0x00, 't', 0x00, 'e', 0x00, 'r', 0x00, 'f', 0x00, 'a', 0x00, 'c', 0x00,
-    'e', 0x00, 'G', 0x00, 'U', 0x00, 'I', 0x00, 'D', 0x00, 's', 0x00, 0x00, 0x00,
-    U16_TO_U8S_LE(0x0050), // property data length
-    // "{8D90842C-1594-41CE-AA3F-62D464E1BE79}\0\0" in UTF-16
-    '{', 0x00, '8', 0x00, 'D', 0x00, '9', 0x00, '0', 0x00, '8', 0x00, '4', 0x00,
-    '2', 0x00, 'C', 0x00, '-', 0x00, '1', 0x00, '5', 0x00, '9', 0x00, '4', 0x00,
-    '-', 0x00, '4', 0x00, '1', 0x00, 'C', 0x00, 'E', 0x00, '-', 0x00, 'A', 0x00,
-    'A', 0x00, '3', 0x00, 'F', 0x00, '-', 0x00, '6', 0x00, '2', 0x00, 'D', 0x00,
-    '4', 0x00, '6', 0x00, '4', 0x00, 'E', 0x00, '1', 0x00, 'B', 0x00, 'E', 0x00,
-    '7', 0x00, '9', 0x00, '}', 0x00, 0x00, 0x00, 0x00, 0x00,
 };
 // clang-format on
 
