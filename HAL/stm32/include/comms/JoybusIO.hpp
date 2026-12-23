@@ -46,6 +46,17 @@ class JoybusIO {
     // Wait until the line has been high longer than any high phase inside a
     // command (i.e. the current command has finished). Bounded; used to resync.
     void WaitLineIdle();
+    // For a command whose first byte was read with ReadBytesEx() and whose total
+    // length is known (`total_bits` data bits, then the host's stop bit): wait
+    // for the command's real end, judged from when it started and the host's
+    // bit rate, so it works even if the caller was busy while part of it went
+    // by. Then leave a short turnaround gap, so a reply sent right away
+    // (SendBytes with turnaround = false) starts ~2 us after the command, as the
+    // pico's does. Returns false if the command could not be tracked or ended
+    // long ago; the reply is then simply later. Some hosts (the official
+    // GameCube adapter) ignore replies that start more than a few microseconds
+    // after their command. Caller masks IRQs.
+    bool WaitCommandEnd(uint8_t total_bits);
     // Cycles to listen with IRQs masked before opening a brief IRQ window.
     uint32_t ListenChunk() const { return _chunk; }
     // ~1 us low + release, closing a response.
@@ -69,6 +80,8 @@ class JoybusIO {
     PinName _pn;
     uint32_t _c1, _c2, _c3;  // 1/2/3 us in CPU cycles (set in Init)
     uint32_t _chunk;         // ~0.5 ms in CPU cycles (set in Init)
+    uint32_t _cmd_t0;        // cycle count at the last command's first falling edge
+    uint32_t _cmd_period;    // the host's bit period in cycles, measured over byte 1
 };
 
 #endif
