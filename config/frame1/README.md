@@ -46,7 +46,8 @@ GameCube the controller does not respond until it is replugged without the
 hold. This is a Frame1 addition: stock HayBox lists C-Left for N64 in its
 default config but leaves the hold switched off. It is part of the default
 config, so a board that already has a saved config keeps its old holds until
-that config is reset.
+that config is reset (see
+[Resetting the saved config](#resetting-the-saved-config)).
 
 **Up** is reserved: it enters the DFU bootloader (a hardware check that runs
 before the firmware). Game-mode profiles and their combos (Mod X + Start + L /
@@ -109,10 +110,11 @@ unanswered (no pak emulated).
 > protocols (such as the Raphnet) answer the GameCube probe, so the board starts
 > in GameCube mode on them. A real N64 never does, so this only affects testing.
 > To get N64 mode on such an adapter, hold **C-Left** while plugging in (see
-> [USB modes](#usb-modes-hold-while-plugging-in)). The hold has not been tested
-> on hardware yet. The older way, which was used for the N64 validation above,
-> is to skip the GameCube probe temporarily on your machine (don't commit
-> this):
+> [USB modes](#usb-modes-hold-while-plugging-in)). Tested on a Raphnet N64 to
+> USB adapter (v3.6): with C-Left held the adapter reports an N64 controller,
+> with nothing held a GameCube one. The older way, which was used for the N64
+> validation above, is to skip the GameCube probe temporarily on your machine
+> (don't commit this):
 >
 > ```sh
 > sed -i 's/} else if (GamecubeConsole(pinout.joybus_data)/} else if (false \&\& GamecubeConsole(pinout.joybus_data)/' HAL/stm32/src/comms/console_detection.cpp
@@ -160,6 +162,30 @@ are stored in a 16 KB region reserved at the top of flash
 flashing `firmware.bin`, so **your config survives firmware updates**. On first
 boot (or if the stored config fails its CRC check) the firmware writes the
 defaults there.
+
+### Resetting the saved config
+
+A firmware update can change the defaults (for example, adding the C-Left hold
+for N64), but a board that already has a saved config keeps using it. To get
+the new defaults, erase the saved config; the firmware rewrites the defaults on
+the next boot. **This discards your saved remaps and settings.**
+
+1. Enter configurator mode (hold **Start** while plugging in) and use the
+   configurator's "Reboot to bootloader" (the Power button on remapp.ing). The
+   board enumerates as `0483:df11` "STM32 BOOTLOADER".
+2. Write 16 KB of blank flash over the config region:
+
+   ```sh
+   head -c 16384 /dev/zero | tr '\0' '\377' > blank16k.bin
+   dfu-util -a 0 -s 0x0807C000 -D blank16k.bin
+   ```
+
+3. Unplug and replug with no buttons held.
+
+This was done through the "STM32 BOOTLOADER" entered from the configurator,
+which erases in 2 KB pages. It has not been tried through the hold-**Up**
+bootloader, so use the configurator route. Take care with the address: nothing
+else should be written at `0x0807C000`.
 
 ## Build & flash
 
