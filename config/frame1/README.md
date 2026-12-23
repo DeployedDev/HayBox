@@ -191,6 +191,13 @@ above it at `0x08020000`. To flash:
 Recovery is always hold-**Up** at power-on, so a bad flash cannot brick the
 board.
 
+DFU can also be entered without replugging: in configurator mode, a
+configurator's "Reboot to bootloader" command (in remapp.ing: the Power button)
+restarts the board into the STM32's built-in ROM bootloader. It also enumerates
+as `0483:df11` ("STM32 BOOTLOADER") and takes the same `dfu-util` command.
+Unlike the hold-**Up** bootloader it is not known to protect the Frame1
+bootloader at `0x08000000`, so only flash at `0x08020000` through it.
+
 ### Flashing a prebuilt image (Windows, or without PlatformIO)
 
 Every build produces two images in `.pio/build/frame1/`:
