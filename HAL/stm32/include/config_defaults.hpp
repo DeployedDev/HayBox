@@ -116,7 +116,8 @@ const Config default_config = {
     // DInput, hold X = Nintendo Switch (defaulting to Ultimate, mode config 3),
     // hold Start = Configurator. GameCube/N64 are auto-detected on the Joybus
     // line and NES/SNES on the nes_* lines (see console_detection). This now
-    // matches the pico backend set.
+    // matches the pico backend set. One addition: hold C-Left = N64, skipping
+    // detection (see the N64 entry below).
     .communication_backend_configs_count = 8,
     .communication_backend_configs = {
         CommunicationBackendConfig {
@@ -142,6 +143,9 @@ const Config default_config = {
         CommunicationBackendConfig {
             .backend_id = COMMS_BACKEND_N64,
             .default_mode_config = 1,
+            // Frame1 addition: stock HayBox lists this button for N64 but leaves
+            // the count at 0, so the hold never matches there.
+            .activation_binding_count = 1,
             .activation_binding = { BTN_RT3 },
         },
         CommunicationBackendConfig {

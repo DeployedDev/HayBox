@@ -25,6 +25,7 @@ Both models have been tested on hardware with the same firmware build: USB mode
 | **Z** | DInput HID gamepad | `239a:cafe Adafruit FRAME1` |
 | **X** | Nintendo Switch | `0f0d:0092` HORI POKKEN CONTROLLER |
 | **Start** | Configurator (serial) | `239a:cafe` CDC serial port |
+| **C-Left** | N64 (console mode, forced) | none: not a USB device |
 
 Nintendo Switch mode connects directly over USB (dock or USB-C) as a wired
 controller, starting in the Ultimate profile; it has been tested on a Switch.
@@ -35,6 +36,17 @@ starts in the Switch backend's default profile (Ultimate), instead of the Melee
 profile it starts in with nothing held. This is a Frame1 addition; stock HayBox
 (the pico) does not respond at all in that case. Tested on the official
 Nintendo adapter on a Switch.
+
+Holding **C-Left** starts the N64 backend directly, without console
+detection. A real N64 is detected without it; the hold is for adapters that
+speak both GameCube and N64 (such as the Raphnet), which answer the GameCube
+probe first and would otherwise always get GameCube mode. Like the other
+holds it applies whatever the board is plugged into, so over USB or on a
+GameCube the controller does not respond until it is replugged without the
+hold. This is a Frame1 addition: stock HayBox lists C-Left for N64 in its
+default config but leaves the hold switched off. It is part of the default
+config, so a board that already has a saved config keeps its old holds until
+that config is reset.
 
 **Up** is reserved: it enters the DFU bootloader (a hardware check that runs
 before the firmware). Game-mode profiles and their combos (Mod X + Start + L /
@@ -96,8 +108,11 @@ unanswered (no pak emulated).
 > **Testing N64 through a GameCube/N64 adapter:** adapters that speak both
 > protocols (such as the Raphnet) answer the GameCube probe, so the board starts
 > in GameCube mode on them. A real N64 never does, so this only affects testing.
-> To test N64 on such an adapter, temporarily skip the GameCube probe on your
-> machine (don't commit this):
+> To get N64 mode on such an adapter, hold **C-Left** while plugging in (see
+> [USB modes](#usb-modes-hold-while-plugging-in)). The hold has not been tested
+> on hardware yet. The older way, which was used for the N64 validation above,
+> is to skip the GameCube probe temporarily on your machine (don't commit
+> this):
 >
 > ```sh
 > sed -i 's/} else if (GamecubeConsole(pinout.joybus_data)/} else if (false \&\& GamecubeConsole(pinout.joybus_data)/' HAL/stm32/src/comms/console_detection.cpp
