@@ -334,7 +334,8 @@ the app some other way (a different bootloader, a debugger):
 - **PC7, PC8 and PC14 driven high, PC10 driven low**, and left that way. On the
   Heavy, without this every button reads as pressed (observed with PC7/PC8/PC14
   not driven; which of the three is responsible was not isolated). This
-  firmware does not drive these pins itself; it relies on the bootloader.
+  firmware drives the same four lines itself at start-up (`config.cpp`,
+  `frame1_board_power_up()`), so it also works when started some other way.
 - PE9 (Up) and PB12/PB13 (Heavy/Light straps) as inputs with pull-ups. After
   100 ms, Up is read once, with the same Heavy/Light polarity rule the app uses.
 - System clock already on the 8 MHz crystal x9 PLL (72 MHz) with a 1 ms
