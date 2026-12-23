@@ -182,10 +182,10 @@ the next boot. **This discards your saved remaps and settings.**
 
 3. Unplug and replug with no buttons held.
 
-This was done through the "STM32 BOOTLOADER" entered from the configurator,
-which erases in 2 KB pages. It has not been tried through the hold-**Up**
-bootloader, so use the configurator route. Take care with the address: nothing
-else should be written at `0x0807C000`.
+Only do this through the "STM32 BOOTLOADER" entered from the configurator.
+**Never do it through the hold-Up bootloader**: writing at `0x0807C000` there
+erased that bootloader's own first page and left the board unable to start
+(see [Bootloader, flash layout and recovery](#bootloader-flash-layout-and-recovery)).
 
 ## Build & flash
 
@@ -193,7 +193,7 @@ else should be written at `0x0807C000`.
 pio run -e frame1
 ```
 
-The controller uses a protected DFU bootloader at `0x08000000`; the app lives
+The controller has a vendor DFU bootloader at `0x08000000`; the app lives
 above it at `0x08020000`. To flash:
 
 1. Hold **Up** and plug in the USB cable (this enters DFU — it enumerates as
@@ -204,15 +204,17 @@ above it at `0x08020000`. To flash:
    dfu-util -a 0 -s 0x08020000 -D .pio/build/frame1/firmware.bin
    ```
 
-Recovery is always hold-**Up** at power-on, so a bad flash cannot brick the
-board.
+A bad flash of the app cannot brick the board: hold **Up** at power-on and
+flash again. That only holds while everything you write through this
+bootloader stays inside the app area (`0x08020000`-`0x0807BFFF`). Flashing
+`firmware.bin` or `firmware.hex` as described here always does.
 
 DFU can also be entered without replugging: in configurator mode, a
 configurator's "Reboot to bootloader" command (in remapp.ing: the Power button)
 restarts the board into the STM32's built-in ROM bootloader. It also enumerates
 as `0483:df11` ("STM32 BOOTLOADER") and takes the same `dfu-util` command.
-Unlike the hold-**Up** bootloader it is not known to protect the Frame1
-bootloader at `0x08000000`, so only flash at `0x08020000` through it.
+It will write anywhere it is told to, including over the vendor bootloader at
+`0x08000000`, so only flash at `0x08020000` through it.
 
 ### Flashing a prebuilt image (Windows, or without PlatformIO)
 
@@ -242,6 +244,103 @@ drivers for the DFU device and conflict):
 
 On Windows a bare plug-in (XInput) is recognised as an Xbox 360 controller and
 works in Dolphin through its native XInput backend with no extra mapping.
+
+## Bootloader, flash layout and recovery
+
+Found the hard way on a Heavy, then confirmed by reading the vendor bootloader
+out of a Light. None of this matters for normal firmware updates.
+
+### Flash layout
+
+| Range | Size | Contents |
+|---|---|---|
+| `0x08000000`-`0x0801FFFF` | 128 KB | Vendor bootloader: 35.5 KB used (`0x08000000`-`0x08008ACF`), the rest blank |
+| `0x08020000`-`0x0807BFFF` | 368 KB | App. A HayBox build is about 105 KB |
+| `0x0807C000`-`0x0807FFFF` | 16 KB | HayBox saved config |
+
+Space is not a constraint: the app area has more than 260 KB free. Leave the
+blank part of the bootloader area alone.
+
+### The two bootloaders
+
+| | Hold **Up** at plug-in | Configurator "Reboot to bootloader", or BOOT0 high at power-up |
+|---|---|---|
+| What it is | Vendor bootloader in flash | ST's ROM bootloader, built into the chip |
+| USB product string | `STM32 DownLoad Firmware Update` | `STM32  BOOTLOADER` |
+| `dfu-util -l` layout | `02*016Ka,02*016Kg,01*064Kg,03*128Kg` | `256*0002Kg` |
+| Can it be erased? | Yes, it lives in flash | No |
+
+The vendor bootloader build is the same on a Heavy and a Light: 33 KB that
+survived on the Heavy matched the Light byte for byte, and the Light's first
+2 KB page, written to the Heavy, brought its bootloader back to full working
+order. One build serves both boards and reads the PB12/PB13 straps at start-up.
+
+### Never write outside the app area through the hold-Up bootloader
+
+The vendor bootloader advertises a flash layout that does not match the chip's
+2 KB pages. A `dfu-util` write at `0x0807C000` through it (an attempt to reset
+the saved config) made it erase `0x08060000`-`0x0807FFFF` **and its own first
+page at `0x08000000`**, then hang. That page holds its vector table, so the
+board no longer started in any mode: no USB, no hold-Up, no console.
+
+Through the hold-Up bootloader, only ever flash the app at `0x08020000`.
+Anything else (saved config, the bootloader area) goes through the ST ROM
+bootloader, with care.
+
+### Back up your bootloader
+
+Reading is safe and worth doing once. Hold **Up**, plug in, then:
+
+```sh
+dfu-util -a 0 -s 0x08000000:131072 -U frame1_bootloader.bin
+sha256sum frame1_bootloader.bin
+```
+
+Note the capital `-U` (read from the board). `-D` writes; never use `-D` with
+an address below `0x08020000`. The Light this was read from gives
+`179067b596bbb200597661cf31ef4df88ad1b5256d3842171b0ecea4a1a1a5d0`.
+The bootloader is the vendor's code, so keep your copy to yourself; compare
+hashes instead of sharing files.
+
+### Recovering a board whose bootloader is damaged
+
+The ST ROM bootloader cannot be erased, so the board is recoverable as long as
+BOOT0 can be held high while power is applied.
+
+- **BOOT0** is LQFP pin 94. On the Heavy (`FRAME1-HEAVY-V2`) its 100 kΩ
+  pull-down is **R8**, above U1 next to R11/R12. One pad of R8 is ground (under
+  1 Ω to the USB-C shell); the other is BOOT0 (about 100 kΩ to ground).
+- BOOT0 is read only at power-up. Connect the BOOT0 pad of R8 to 5 V (J7 hole
+  6) through a few kΩ **before** plugging in, and keep it there while the cable
+  goes in. A multimeter in its low-impedance (Lo-Z) voltage mode across those
+  two points works as that resistor. Do not use a bare wire.
+- The board then enumerates as `STM32  BOOTLOADER`. Take a full backup first
+  (`dfu-util -a 0 -s 0x08000000:524288 -U full.bin`), then write back whatever
+  was lost. Here that was the first 2 KB page, restored from a backup of the
+  same page.
+
+Without a bootloader backup, a small replacement boot stub in that first page
+is enough to run the board. One was written and tested on the Heavy with both
+HayBox and stock firmware 2.3.1, on USB and through a GameCube adapter: it does
+the board setup below, enters the ST ROM bootloader if Up is held, and
+otherwise starts the app at `0x08020000`.
+
+### What the vendor bootloader sets up before starting the app
+
+Read out of the vendor bootloader. The first item matters to anyone starting
+the app some other way (a different bootloader, a debugger):
+
+- **PC7, PC8 and PC14 driven high, PC10 driven low**, and left that way. On the
+  Heavy, without this every button reads as pressed (observed with PC7/PC8/PC14
+  not driven; which of the three is responsible was not isolated). This
+  firmware does not drive these pins itself; it relies on the bootloader.
+- PE9 (Up) and PB12/PB13 (Heavy/Light straps) as inputs with pull-ups. After
+  100 ms, Up is read once, with the same Heavy/Light polarity rule the app uses.
+- System clock already on the 8 MHz crystal x9 PLL (72 MHz) with a 1 ms
+  SysTick running. HayBox also starts correctly from the power-on clock state;
+  stock 2.3.1 was only tried with the 72 MHz state.
+- Holding Up enters the bootloader on a console or adapter too, not only on a
+  PC.
 
 ## Using with Dolphin (DInput mode - hold Z at plug-in)
 
