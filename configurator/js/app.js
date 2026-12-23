@@ -37,6 +37,23 @@ function setConnected(connected) {
 }
 
 // Where the page is: the landing page, the editor, or the firmware updater.
+// A short message over the page, for results that otherwise only reach the Log.
+let toastTimer;
+function toast(message, kind = "success") {
+    let box = $("toast");
+    if (!box) {
+        box = document.createElement("div");
+        box.id = "toast";
+        box.setAttribute("role", "status");
+        document.body.append(box);
+    }
+    box.className = `toast ${kind}`;
+    box.textContent = message;
+    box.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { box.hidden = true; }, kind === "error" ? 8000 : 4000);
+}
+
 function showView(view) {
     $("welcome").hidden = view !== "welcome";
     $("workspace").hidden = view !== "workspace";
@@ -44,9 +61,9 @@ function showView(view) {
     window.scrollTo(0, 0);
 }
 
-function showUpdater(migrate = false) {
+function showUpdater(mode = "update") {
     showView("updater");
-    updater.show({ migrate });
+    updater.show({ mode });
 }
 
 function leaveUpdater() {
@@ -68,7 +85,7 @@ function updateFirmwareInfo() {
         Object.assign(document.createElement("button"), {
             className: `small${newer ? " primary" : ""}`,
             textContent: newer ? `Update to ${bundled}` : "Update firmware",
-            onclick: () => showUpdater(false),
+            onclick: () => showUpdater("update"),
         }),
     );
 }
@@ -173,8 +190,10 @@ async function writeConfig() {
         dirty = false;
         updateDirty();
         log(`Saved to the controller (${bytes.length} bytes). Restart it for the changes to take effect.`, "success");
+        toast("Saved to the controller. Restart it (top right) for the changes to take effect.");
     } catch (e) {
         log(`Write failed: ${e.message}`, "error");
+        toast(`Couldn't save to the controller: ${e.message}`, "error");
     }
 }
 
@@ -260,9 +279,11 @@ async function main() {
         ? `Bundled: HayBox ${manifest.version}${manifest.commit ? ` (build ${manifest.commit}, ${manifest.built})` : ""}`
         : "No firmware is bundled with this copy of the page; you can pick a file.";
     $("welcome-connect").addEventListener("click", connect);
-    $("welcome-update").addEventListener("click", () => showUpdater(false));
-    $("welcome-migrate").addEventListener("click", () => showUpdater(true));
-    $("update").addEventListener("click", () => showUpdater(false));
+    $("welcome-update").addEventListener("click", () => showUpdater("update"));
+    $("welcome-migrate").addEventListener("click", () => showUpdater("migrate"));
+    $("welcome-help").addEventListener("click", (e) => { e.preventDefault(); showUpdater("help"); });
+    $("help").addEventListener("click", () => showUpdater("help"));
+    $("update").addEventListener("click", () => showUpdater("update"));
     $("connect").addEventListener("click", connect);
     $("disconnect").addEventListener("click", disconnect);
     $("read").addEventListener("click", readConfig);

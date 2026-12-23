@@ -21,19 +21,21 @@ HAL/stm32f3/
   src/core/KeyboardMode.cpp  keyboard modes on the HID keyboard report
   src/comms/*.cpp            backends (GameCube, N64, XInput, DInput, Switch, configurator), backend_init, console detection
   ld/                        linker scripts (common.ld + stm32f303xe.ld)
-  tinyusb/                   TinyUSB 0.17.0 (vendored, MIT)
-  include/cmsis/             CMSIS core + ST device headers (vendored)
+  include/tusb_config.h      TinyUSB configuration
 config/frame1/
   config.cpp                 button map, straps, main loop
   board.cpp, frame1_board.hpp  board hooks: line switch, USB pull-up, parked outputs
   frame1_app.ld              linker script: app at 0x08020000
   bootloader/                boot stub at 0x08000000 (boot.c, bootloader.ld)
+  tester/                    button tester: a diagnostic app that types GPIO changes as a USB keyboard
   emu/                       emulator test harness
 ```
 
 No Arduino or STM32Cube framework is used: the build is bare metal, with PlatformIO's
 `ststm32` platform providing the toolchain (GCC 12; CMSIS 6 headers need a newer GCC than the
-platform default 7.2.1, hence the pinned `platform_packages`).
+platform default 7.2.1, hence the pinned `platform_packages`). The CMSIS 6 core and ST's STM32F3
+device headers come from PlatformIO's `framework-cmsis` and `framework-cmsis-stm32f3` packages,
+and TinyUSB 0.17.0 from its repository (`lib_deps`), all pinned in `platformio.ini`.
 
 ## Boot stub and updates
 

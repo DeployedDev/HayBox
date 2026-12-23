@@ -43,7 +43,7 @@ jobs:
         run: |
           if [ -f config/frame1/env.ini ]; then
             pip install --upgrade platformio
-            pio run -e frame1 -e frame1_bootloader
+            pio run -e frame1 -e frame1_bootloader -e frame1_tester
           fi
           python configurator/tools/bundle_firmware.py
       - uses: actions/configure-pages@v5

@@ -27,6 +27,8 @@ jobs:
             bin_ext: hex
           - env: frame1_bootloader
             bin_ext: hex
+          - env: frame1_tester
+            bin_ext: hex
 #          - env: arduino_uno
 #            bin_ext: hex
 #          - env: arduino_nano

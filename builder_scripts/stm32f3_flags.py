@@ -1,6 +1,15 @@
 # Applies the Cortex-M4F hard-float flags to the link step too (PlatformIO's bare-metal
 # builder only passes -mcpu/-mthumb), so libc/libm are picked from the hard-float multilib.
+import os
+
 Import("env")
+
+# CMSIS core and STM32F3 device headers from the packages pinned in platform_packages.
+platform = env.PioPlatform()
+env.Append(CPPPATH=[
+    os.path.join(platform.get_package_dir("framework-cmsis"), "CMSIS", "Core", "Include"),
+    os.path.join(platform.get_package_dir("framework-cmsis-stm32f3"), "Include"),
+])
 
 fpu_flags = ["-mfpu=fpv4-sp-d16", "-mfloat-abi=hard"]
 env.Append(ASFLAGS=fpu_flags, LINKFLAGS=fpu_flags + ["--specs=nano.specs", "--specs=nosys.specs"])
