@@ -78,6 +78,8 @@ class JoybusIO {
   private:
     uint8_t _pin;
     PinName _pn;
+    GPIO_TypeDef *_port;     // the pin's port and bit mask, resolved in Init()
+    uint32_t _mask;
     uint32_t _c1, _c2, _c3;  // 1/2/3 us in CPU cycles (set in Init)
     uint32_t _chunk;         // ~0.5 ms in CPU cycles (set in Init)
     uint32_t _cmd_t0;        // cycle count at the last command's first falling edge

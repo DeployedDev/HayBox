@@ -7,26 +7,36 @@
  * RX sample point), set from SystemCoreClock in Init().
  */
 
-#define JB_LOW()   digitalWriteFast(_pn, LOW)
-#define JB_HIGH()  digitalWriteFast(_pn, HIGH)
-#define JB_READ()  (digitalReadFast(_pn) == HIGH)
+// The port and pin mask are resolved once in Init(), so the timing loops below
+// are plain register accesses with no table lookups.
+#define JB_LOW()   (_port->BRR = _mask)
+#define JB_HIGH()  (_port->BSRR = _mask)
+#define JB_READ()  ((_port->IDR & _mask) != 0)
 
-static inline void jb_dwt_init() {
+// The bit-timing routines run from RAM, as the pico's do
+// (__no_inline_not_in_flash_func): code running from flash can stall on flash
+// wait states, which shifts edges by a fraction of a microsecond.
+#define JB_RAMFUNC __attribute__((section(".RamFunc"), noinline))
+#define JB_INLINE  static inline __attribute__((always_inline))
+
+static void jb_dwt_init() {
     CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;
     DWT->CYCCNT = 0;
     DWT->CTRL |= DWT_CTRL_CYCCNTENA_Msk;
 }
-static inline uint32_t jb_dwt_now() { return DWT->CYCCNT; }
-static inline void jb_dwt_wait(uint32_t cycles) {
+JB_INLINE uint32_t jb_dwt_now() { return DWT->CYCCNT; }
+JB_INLINE void jb_dwt_wait(uint32_t cycles) {
     uint32_t start = DWT->CYCCNT;
     while ((DWT->CYCCNT - start) < cycles) { /* spin */ }
 }
 
 JoybusIO::JoybusIO(uint8_t data_pin)
-    : _pin(data_pin), _pn(NC), _c1(0), _c2(0), _c3(0), _chunk(0), _cmd_t0(0), _cmd_period(0) {}
+    : _pin(data_pin), _pn(NC), _port(nullptr), _mask(0), _c1(0), _c2(0), _c3(0), _chunk(0), _cmd_t0(0), _cmd_period(0) {}
 
 void JoybusIO::Init() {
     _pn = digitalPinToPinName(_pin);
+    _port = get_GPIO_Port(STM_PORT(_pn));
+    _mask = STM_LL_GPIO_PIN(_pn);
     pinMode(_pin, OUTPUT_OPEN_DRAIN);
     JB_HIGH();  // release line
 
@@ -40,7 +50,7 @@ void JoybusIO::Init() {
 
 bool JoybusIO::ReadLine() { return JB_READ(); }
 
-void JoybusIO::SendBytes(const uint8_t *data, uint8_t len, bool turnaround) {
+JB_RAMFUNC void JoybusIO::SendBytes(const uint8_t *data, uint8_t len, bool turnaround) {
     if (turnaround) {
         // Turnaround: when we're called the console is still finishing its
         // command (the stop bit). Wait that out - its falling edge, then the line
@@ -61,11 +71,11 @@ void JoybusIO::SendBytes(const uint8_t *data, uint8_t len, bool turnaround) {
 
     // Send bits MSB-first on ABSOLUTE per-cell deadlines, so GPIO/loop overhead
     // can't accumulate and drift the 4 us bit cells out of the host's sampling
-    // tolerance over a multi-byte reply. The port and pin mask are looked up
-    // once, outside the loop: with a per-bit lookup between the cell deadline
-    // and the falling edge, the official GameCube adapter ignores every reply.
-    GPIO_TypeDef *const port = get_GPIO_Port(STM_PORT(_pn));
-    const uint32_t mask = STM_LL_GPIO_PIN(_pn);
+    // tolerance over a multi-byte reply. Nothing is looked up inside the loop:
+    // with a per-bit lookup between the cell deadline and the falling edge, the
+    // official GameCube adapter ignores every reply.
+    GPIO_TypeDef *const port = _port;
+    const uint32_t mask = _mask;
     const uint32_t cell = _c1 + _c3;  // 4 us
     uint32_t next = jb_dwt_now();
     for (uint8_t i = 0; i < len; i++) {
@@ -82,16 +92,14 @@ void JoybusIO::SendBytes(const uint8_t *data, uint8_t len, bool turnaround) {
     while ((int32_t)(jb_dwt_now() - next) < 0) { }  // finish the last cell's high phase
 }
 
-void JoybusIO::SendStopBit() {
-    GPIO_TypeDef *const port = get_GPIO_Port(STM_PORT(_pn));
-    const uint32_t mask = STM_LL_GPIO_PIN(_pn);
-    port->BRR = mask;
+JB_RAMFUNC void JoybusIO::SendStopBit() {
+    JB_LOW();
     jb_dwt_wait(_c1);
-    port->BSRR = mask;
+    JB_HIGH();
     jb_dwt_wait(_c1);
 }
 
-int JoybusIO::ReadBytesEx(uint8_t *data, uint8_t len, uint32_t first_edge_timeout) {
+JB_RAMFUNC int JoybusIO::ReadBytesEx(uint8_t *data, uint8_t len, uint32_t first_edge_timeout) {
     const uint32_t edge_timeout = _c3 * 4;  // ~12 us between bits => end-of-command/error
     for (uint8_t i = 0; i < len; i++) {
         uint8_t b = 0;
@@ -129,11 +137,11 @@ int JoybusIO::ReadBytesEx(uint8_t *data, uint8_t len, uint32_t first_edge_timeou
     return 1;
 }
 
-bool JoybusIO::ReadBytes(uint8_t *data, uint8_t len) {
+JB_RAMFUNC bool JoybusIO::ReadBytes(uint8_t *data, uint8_t len) {
     return ReadBytesEx(data, len, _c3 * 4) == 1;
 }
 
-void JoybusIO::WaitLineIdle() {
+JB_RAMFUNC void JoybusIO::WaitLineIdle() {
     // Longest high phase inside a command is ~3 us (a '1' bit); anything longer
     // means the command (and its stop bit) has finished. Capped so a stuck line
     // can never hang us.
@@ -150,7 +158,7 @@ void JoybusIO::WaitLineIdle() {
     }
 }
 
-bool JoybusIO::WaitCommandEnd(uint8_t total_bits) {
+JB_RAMFUNC bool JoybusIO::WaitCommandEnd(uint8_t total_bits) {
     const uint32_t period = _cmd_period;
     const uint32_t edge_timeout = _c3 * 4;  // ~12 us with no edge => command over
     // Without a believable bit period (3-7 us) we can't tell which bit we're on.
