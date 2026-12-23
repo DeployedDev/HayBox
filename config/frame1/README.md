@@ -323,7 +323,8 @@ Without a bootloader backup, a small replacement boot stub in that first page
 is enough to run the board. One was written and tested on the Heavy with both
 HayBox and stock firmware 2.3.1, on USB and through a GameCube adapter: it does
 the board setup below, enters the ST ROM bootloader if Up is held, and
-otherwise starts the app at `0x08020000`.
+otherwise starts the app at `0x08020000`. Its source and instructions are in
+[`tools/frame1_boot_stub/`](../../tools/frame1_boot_stub/).
 
 ### What the vendor bootloader sets up before starting the app
 
