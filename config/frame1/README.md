@@ -72,6 +72,25 @@ This was checked with a multimeter through a breakout board: those four pins
 are the only ones connected besides USB 2.0 (D+/D-, CC); SBU and the other
 high-speed pins are unused.
 
+### Official GameCube adapter: right trigger flickers by one step
+
+Read raw from an official GameCube adapter (WUP-028), the right trigger's
+analog value has its lowest bit set about 90% of the time whatever the
+controller sends: 1 instead of 0 at rest, 141 instead of 140 on a full press,
+dropping to the true value for two polls at a time in a repeating pattern. It
+is one step in 255 and has no effect in a game. It is not a firmware fault and
+there is nothing to fix on the controller:
+
+- It is the same with this firmware, with stock firmware 2.3.1, and with a
+  Pico-based HayBox controller on the same adapter.
+- A test build that sent that bit as 0 and as 1, moved and lengthened the stop
+  bit (1 to 3 us), started the reply up to 20 us late and stretched the bit
+  cell to 4.5 us got the same 90% in every case.
+
+Only one adapter was tried, and not yet with an original GameCube controller.
+The same tests give the reply timing some measured margin on that adapter: it
+accepted every variation above, and rejected a 5 us bit cell.
+
 ### J7 solder header
 
 The main board has an unpopulated six-hole header, `J7`, next to the ribbon
