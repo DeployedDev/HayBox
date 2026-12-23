@@ -59,6 +59,29 @@ This was checked with a multimeter through a breakout board: those four pins
 are the only ones connected besides USB 2.0 (D+/D-, CC); SBU and the other
 high-speed pins are unused.
 
+### J7 solder header
+
+The main board has an unpopulated six-hole header, `J7`, next to the ribbon
+socket (`J3`) that leads to the USB-C daughterboard. It carries the wire set of
+a GameCube controller cable. Hole 1 is the one nearest the ribbon socket, as
+marked on the component side:
+
+| J7 hole | Signal | Same net as daughterboard hole |
+|---|---|---|
+| 1, 2, 3 | Ground | 1 |
+| 4 | Console data (Joybus, `PD3`) | 2 |
+| 5 | Console 3.3 V | 5 |
+| 6 | 5 V | 6 |
+
+Holes 4 and 5 are joined by a 1 kΩ resistor (the data line's pull-up). The
+daughterboard's holes 3 and 4 are the USB data lines and are not on J7.
+
+This was measured with a multimeter on a Frame1 Heavy (board marked
+`FRAME1-HEAVY-V2`): continuity between the two headers and to ground, 5 V on
+hole 6 over USB, and on a GameCube adapter 3.1 V on hole 5 against a lower,
+pulsing level on hole 4. Soldering a cable to J7 has not been tried, and the
+Light's board has not been checked.
+
 | Console | Status |
 |---|---|
 | **N64** | Working. Validated through a Raphnet N64-to-USB adapter (HID mode, and the raphnetraw emulator plugin with Super Mario 64 and Ocarina of Time); not yet on a real console. |
