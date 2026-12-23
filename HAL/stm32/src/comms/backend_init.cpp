@@ -86,6 +86,34 @@ size_t initialize_backends(
             );
         }
     }
+    /* Frame1 addition, not in stock HayBox: the Nintendo Switch backend is USB-only, so holding
+     * its button while plugged into a GameCube controller adapter would leave the controller
+     * dead. If the hold selected it but a GameCube host shows up instead of a USB host, use the
+     * GameCube backend and keep the held backend's default game mode (Ultimate by default). Over
+     * USB the hold behaves as before. */
+    else if (backend_config.backend_id == COMMS_BACKEND_NINTENDO_SWITCH) {
+        // Bring the Switch backend up first, so a USB host can enumerate it during detection.
+        init_primary_backend(
+            primary_backend,
+            backend_config.backend_id,
+            inputs,
+            input_sources,
+            input_source_count,
+            config,
+            pinout
+        );
+        if (detect_console(pinout) == COMMS_BACKEND_GAMECUBE) {
+            CommunicationBackendConfig gamecube_config = backend_config_from_id(
+                COMMS_BACKEND_GAMECUBE,
+                config.communication_backend_configs,
+                config.communication_backend_configs_count
+            );
+            if (gamecube_config.backend_id == COMMS_BACKEND_GAMECUBE) {
+                gamecube_config.default_mode_config = backend_config.default_mode_config;
+                backend_config = gamecube_config;
+            }
+        }
+    }
     if (backend_config.backend_id == COMMS_BACKEND_UNSPECIFIED &&
         config.default_backend_config > 0) {
         backend_config = config.communication_backend_configs[config.default_backend_config - 1];

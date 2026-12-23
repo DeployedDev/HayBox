@@ -29,6 +29,13 @@ Both models have been tested on hardware with the same firmware build: USB mode
 Nintendo Switch mode connects directly over USB (dock or USB-C) as a wired
 controller, starting in the Ultimate profile; it has been tested on a Switch.
 
+Holding **X** also works through a GameCube controller adapter: if a GameCube
+host answers instead of a USB host, the board runs the GameCube backend and
+starts in the Switch backend's default profile (Ultimate), instead of the Melee
+profile it starts in with nothing held. This is a Frame1 addition; stock HayBox
+(the pico) does not respond at all in that case. Tested on the official
+Nintendo adapter on a Switch.
+
 **Up** is reserved: it enters the DFU bootloader (a hardware check that runs
 before the firmware). Game-mode profiles and their combos (Mod X + Start + L /
 Left / Down / Right / B / R, Mod Y + Start + L) are identical to stock HayBox.
