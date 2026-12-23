@@ -48,13 +48,15 @@ int GamecubeConsole::DetectActive(uint32_t budget_ms) {
         switch (cmd) {
             case 0x00:  // info / probe
             case 0xFF:  // reset
-                _io.SendBytes(GC_ID, sizeof(GC_ID));
+                _io.WaitCommandEnd(8);
+                _io.SendBytes(GC_ID, sizeof(GC_ID), false);
                 _io.SendStopBit();
                 interrupts();
                 break;
             case 0x41:  // get origin
             case 0x42:  // recalibrate / get origin
-                _io.SendBytes(GC_ORIGIN, sizeof(GC_ORIGIN));
+                _io.WaitCommandEnd(8);
+                _io.SendBytes(GC_ORIGIN, sizeof(GC_ORIGIN), false);
                 _io.SendStopBit();
                 interrupts();
                 break;
@@ -93,13 +95,15 @@ GcPollStatus GamecubeConsole::WaitForPollStart() {
         switch (cmd) {
             case 0x00:  // info / probe
             case 0xFF:  // reset
-                _io.SendBytes(GC_ID, sizeof(GC_ID));
+                _io.WaitCommandEnd(8);
+                _io.SendBytes(GC_ID, sizeof(GC_ID), false);
                 _io.SendStopBit();
                 interrupts();
                 break;
             case 0x41:  // get origin
             case 0x42:  // recalibrate / get origin
-                _io.SendBytes(GC_ORIGIN, sizeof(GC_ORIGIN));
+                _io.WaitCommandEnd(8);
+                _io.SendBytes(GC_ORIGIN, sizeof(GC_ORIGIN), false);
                 _io.SendStopBit();
                 interrupts();
                 break;
@@ -118,12 +122,16 @@ GcPollStatus GamecubeConsole::WaitForPollStart() {
 }
 
 GcPollStatus GamecubeConsole::WaitForPollEnd() {
-    _io.WaitLineIdle();  // rest of the poll (2 bytes) + stop bit
+    // The poll is 3 bytes: wait for its real end (24 data bits + stop bit) and the
+    // turnaround gap, so the report starts ~2 us after the poll, as the pico's
+    // does. Waiting for the line to go quiet instead is ~3 us later, which the
+    // official GameCube adapter does not accept.
+    _io.WaitCommandEnd(24);
     return GcPollStatus::OK;
 }
 
 void GamecubeConsole::SendReport(const gc_report_t *report) {
-    // WaitForPollEnd() already waited for the line to go idle.
+    // WaitForPollEnd() already waited for the poll to end, plus the turnaround gap.
     _io.SendBytes(reinterpret_cast<const uint8_t *>(report), sizeof(gc_report_t), false);
     _io.SendStopBit();
     interrupts();

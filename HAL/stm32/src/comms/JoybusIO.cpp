@@ -23,7 +23,7 @@ static inline void jb_dwt_wait(uint32_t cycles) {
 }
 
 JoybusIO::JoybusIO(uint8_t data_pin)
-    : _pin(data_pin), _pn(NC), _c1(0), _c2(0), _c3(0), _chunk(0) {}
+    : _pin(data_pin), _pn(NC), _c1(0), _c2(0), _c3(0), _chunk(0), _cmd_t0(0), _cmd_period(0) {}
 
 void JoybusIO::Init() {
     _pn = digitalPinToPinName(_pin);
@@ -61,7 +61,11 @@ void JoybusIO::SendBytes(const uint8_t *data, uint8_t len, bool turnaround) {
 
     // Send bits MSB-first on ABSOLUTE per-cell deadlines, so GPIO/loop overhead
     // can't accumulate and drift the 4 us bit cells out of the host's sampling
-    // tolerance over a multi-byte reply.
+    // tolerance over a multi-byte reply. The port and pin mask are looked up
+    // once, outside the loop: with a per-bit lookup between the cell deadline
+    // and the falling edge, the official GameCube adapter ignores every reply.
+    GPIO_TypeDef *const port = get_GPIO_Port(STM_PORT(_pn));
+    const uint32_t mask = STM_LL_GPIO_PIN(_pn);
     const uint32_t cell = _c1 + _c3;  // 4 us
     uint32_t next = jb_dwt_now();
     for (uint8_t i = 0; i < len; i++) {
@@ -69,9 +73,9 @@ void JoybusIO::SendBytes(const uint8_t *data, uint8_t len, bool turnaround) {
         for (int bit = 7; bit >= 0; bit--) {
             uint32_t low_dur = ((b >> bit) & 1) ? _c1 : _c3;
             while ((int32_t)(jb_dwt_now() - next) < 0) { }             // cell start -> low
-            JB_LOW();
+            port->BRR = mask;
             while ((int32_t)(jb_dwt_now() - (next + low_dur)) < 0) { } // -> release high
-            JB_HIGH();
+            port->BSRR = mask;
             next += cell;
         }
     }
@@ -79,9 +83,11 @@ void JoybusIO::SendBytes(const uint8_t *data, uint8_t len, bool turnaround) {
 }
 
 void JoybusIO::SendStopBit() {
-    JB_LOW();
+    GPIO_TypeDef *const port = get_GPIO_Port(STM_PORT(_pn));
+    const uint32_t mask = STM_LL_GPIO_PIN(_pn);
+    port->BRR = mask;
     jb_dwt_wait(_c1);
-    JB_HIGH();
+    port->BSRR = mask;
     jb_dwt_wait(_c1);
 }
 
@@ -101,6 +107,16 @@ int JoybusIO::ReadBytesEx(uint8_t *data, uint8_t len, uint32_t first_edge_timeou
             // Sample 2 us after the edge we just saw - the middle of the data
             // window, as the pico's PIO does.
             const uint32_t edge = jb_dwt_now();
+            if (i == 0) {
+                // Note where the command started and how fast the host sends
+                // (consoles ~5 us per bit, some adapters 4), for WaitCommandEnd().
+                if (bit == 0) {
+                    _cmd_t0 = edge;
+                    _cmd_period = 0;
+                } else if (bit == 7) {
+                    _cmd_period = (edge - _cmd_t0) / 7;
+                }
+            }
             while ((jb_dwt_now() - edge) < _c2) { }
             b = (b << 1) | (JB_READ() ? 1 : 0);
             t0 = jb_dwt_now();
@@ -130,6 +146,64 @@ void JoybusIO::WaitLineIdle() {
             last_low = jb_dwt_now();
         } else if ((jb_dwt_now() - last_low) >= quiet) {
             return;
+        }
+    }
+}
+
+bool JoybusIO::WaitCommandEnd(uint8_t total_bits) {
+    const uint32_t period = _cmd_period;
+    const uint32_t edge_timeout = _c3 * 4;  // ~12 us with no edge => command over
+    // Without a believable bit period (3-7 us) we can't tell which bit we're on.
+    if (period < _c3 || period > _c1 * 7) {
+        WaitLineIdle();
+        return false;
+    }
+    // When the stop bit's falling edge is due, in cycles after the command's
+    // first edge. Everything below is judged against this, so it doesn't matter
+    // how much of the command went by before we were called.
+    const uint32_t stop_fall = period * total_bits;
+    for (;;) {
+        if (JB_READ()) {
+            const uint32_t rel = jb_dwt_now() - _cmd_t0;
+            if (rel > stop_fall + _c1 / 2) {
+                // The stop bit was due a while ago and the line is high, so it
+                // has already been and gone (it only lasts ~1 us).
+                if (rel > stop_fall + period * 2) {
+                    WaitLineIdle();  // long gone: our reply is just late
+                    return false;
+                }
+                // Hold off until ~1.5 us after it was due to start, watching in
+                // case it is only now arriving.
+                bool fell = false;
+                while ((jb_dwt_now() - _cmd_t0) < stop_fall + _c1 + _c1 / 2) {
+                    if (!JB_READ()) {
+                        fell = true;
+                        break;
+                    }
+                }
+                if (!fell) return true;
+            } else {
+                // Still inside the command: wait for the next bit to start.
+                const uint32_t t0 = jb_dwt_now();
+                while (JB_READ()) {
+                    if ((jb_dwt_now() - t0) > edge_timeout) {
+                        return false;
+                    }
+                }
+            }
+        }
+        // The line is low: wait for this bit's rising edge.
+        const uint32_t t0 = jb_dwt_now();
+        while (!JB_READ()) {
+            if ((jb_dwt_now() - t0) > edge_timeout) {
+                return false;  // stuck low
+            }
+        }
+        // A data bit is back high well before the stop bit is due; only the stop
+        // bit itself rises after that point.
+        if ((jb_dwt_now() - _cmd_t0) > stop_fall) {
+            jb_dwt_wait(_c1 / 2);  // turnaround gap (the send adds the rest)
+            return true;
         }
     }
 }
