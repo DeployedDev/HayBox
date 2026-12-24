@@ -17,6 +17,27 @@ high means a Light. Buttons use the pico's 5 ms debounce on both models.
 Both models have been tested on hardware with the same firmware build: USB mode
 (evtest and Dolphin) and N64 (through a Raphnet N64-to-USB adapter).
 
+### Board differences
+
+From photos of one of each, a Heavy marked `FRAME1-HEAVY-V2` and a Light marked
+`FRAME1 LIGHT v2`. This was read from the visible copper and part markings, not
+measured:
+
+| | Heavy | Light |
+|---|---|---|
+| Switches | 20 optical: an infrared LED (`IR1`-`IR20`) facing a light sensor (`PT1`-`PT20`) | 20 mechanical, in sockets |
+| Extra power supply (`U5`, coil `L1`) | Fitted, apparently for the optical switches | Not fitted |
+| `PC7`, `PC8` | Run to `U5` | No visible connection |
+| `PC14` | Runs to transistor `Q3` | Same |
+| USB-C socket | On a daughterboard, by ribbon cable (`J3`) | On the main board (`J2`) |
+| Main chip, 8 MHz crystal, 24C64 memory chip, `J6`, `J7`, programming port | Fitted (`J7` is empty holes) | Same |
+
+For the firmware, only the switch polarity and the Heavy's switch supply matter,
+and one build handles both. The power-up lines are driven on the Light too, as
+the vendor bootloader does. The debounce adds no delay to a press on either
+model: a change is reported at once, and only further changes in the next 5 ms
+are ignored.
+
 ## USB modes (hold while plugging in)
 
 | Hold at plug-in | Mode | Enumerates as |
@@ -111,8 +132,8 @@ daughterboard's holes 3 and 4 are the USB data lines and are not on J7.
 This was measured with a multimeter on a Frame1 Heavy (board marked
 `FRAME1-HEAVY-V2`): continuity between the two headers and to ground, 5 V on
 hole 6 over USB, and on a GameCube adapter 3.1 V on hole 5 against a lower,
-pulsing level on hole 4. Soldering a cable to J7 has not been tried, and the
-Light's board has not been checked.
+pulsing level on hole 4. Soldering a cable to J7 has not been tried. The Light
+has a `J7` with the same hole numbering, but its signals have not been measured.
 
 | Console | Status |
 |---|---|
@@ -407,7 +428,10 @@ the app some other way (a different bootloader, a debugger):
 
 - **PC7, PC8 and PC14 driven high, PC10 driven low**, and left that way. On the
   Heavy, without this every button reads as pressed (observed with PC7/PC8/PC14
-  not driven; which of the three is responsible was not isolated). This
+  not driven). PC7 and PC8 are the likely cause: they run to the Heavy's extra
+  power supply (see "Board differences"), while PC14 runs to transistor `Q3`,
+  which appears to switch a contact of the unused `J6` connector. They were not
+  tested one at a time. This
   firmware drives the same four lines itself at start-up (`config.cpp`,
   `frame1_board_power_up()`), so it also works when started some other way.
 - PE9 (Up) and PB12/PB13 (Heavy/Light straps) as inputs with pull-ups. After
