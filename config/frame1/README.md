@@ -269,16 +269,52 @@ works in Dolphin through its native XInput backend with no extra mapping.
 Found the hard way on a Heavy, then confirmed by reading the vendor bootloader
 out of a Light. None of this matters for normal firmware updates.
 
-### Flash layout
+### Memory map
+
+Flash, 512 KB in 2 KB pages. The last column is the block each range falls in
+according to the hold-Up bootloader, which reports
+`02*016Ka,02*016Kg,01*064Kg,03*128Kg` (`a` = read-only, `g` = readable,
+erasable and writable):
+
+| Range | Size | Contents | Hold-Up bootloader's block |
+|---|---|---|---|
+| `0x08000000`-`0x080007FF` | 2 KB | Vendor bootloader, first page (vector table) | 16 KB, "read-only" |
+| `0x08000800`-`0x08007FFF` | 30 KB | Vendor bootloader | 2 x 16 KB, "read-only" |
+| `0x08008000`-`0x08008ACF` | 2.7 KB | Vendor bootloader, end | 16 KB, writable |
+| `0x08008AD0`-`0x0800BFFF` | 13.3 KB | Blank | same 16 KB block |
+| `0x0800C000`-`0x0800FFFF` | 16 KB | Blank | 16 KB, writable |
+| `0x08010000`-`0x0801FFFF` | 64 KB | Blank | 64 KB, writable |
+| `0x08020000`-`0x0803FFFF` | 128 KB | App. A HayBox build is about 105 KB | 128 KB, writable |
+| `0x08040000`-`0x0805FFFF` | 128 KB | App area, unused | 128 KB, writable |
+| `0x08060000`-`0x0807BFFF` | 112 KB | App area, unused | 128 KB, writable |
+| `0x0807C000`-`0x0807FFFF` | 16 KB | HayBox saved config (under 1 KB used) | same 128 KB block |
+
+The hold-Up bootloader's blocks are not the chip's real 2 KB pages, and its
+"read-only" label is not reliable: it has erased its own first page (see
+[below](#never-write-outside-the-app-area-through-the-hold-up-bootloader)).
+The map was read over USB from one Heavy and one Light, and the same text is
+stored in the bootloader at `0x08008978`. It applies to boards that show up as
+`STM32 DownLoad Firmware Update` with Up held; other Frame1s may have a
+different bootloader.
+
+Space is not a constraint: the app area is 368 KB, with more than 260 KB free.
+Leave the blank part of the bootloader area alone.
+
+Other memory in the chip (sizes and addresses from ST's documentation for the
+STM32F303xE):
 
 | Range | Size | Contents |
 |---|---|---|
-| `0x08000000`-`0x0801FFFF` | 128 KB | Vendor bootloader: 35.5 KB used (`0x08000000`-`0x08008ACF`), the rest blank |
-| `0x08020000`-`0x0807BFFF` | 368 KB | App. A HayBox build is about 105 KB |
-| `0x0807C000`-`0x0807FFFF` | 16 KB | HayBox saved config |
+| `0x10000000`-`0x10003FFF` | 16 KB | CCM RAM. HayBox uses the first word to request "Reboot to bootloader" |
+| `0x1FFFD800`-`0x1FFFF7FF` | 8 KB | ST ROM bootloader, cannot be erased |
+| `0x1FFFF800`-`0x1FFFF80F` | 16 bytes | Option bytes (chip-level settings). Do not write here |
+| `0x20000000`-`0x2000FFFF` | 64 KB | Main RAM |
+| `0x40000000` and up | | Peripheral registers, not storage |
 
-Space is not a constraint: the app area has more than 260 KB free. Leave the
-blank part of the bootloader area alone.
+The board also has a separate 8 KB I2C EEPROM (U2, 24C64). According to
+[bennynaftali's hardware notes](https://github.com/bennynaftali/HayBox/blob/frame1-light/config/frame1/docs/hardware.md)
+the stock firmware keeps its profiles there; that has not been checked here.
+HayBox does not use it.
 
 ### The two bootloaders
 
