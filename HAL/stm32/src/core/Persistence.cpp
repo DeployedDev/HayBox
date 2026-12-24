@@ -40,8 +40,10 @@
  *   - is excluded from the linker by boards/frame1.json, which shrinks
  *     upload.maximum_size by the same 16 KB, so code can never land here;
  *   - sits above anything dfu-util writes when flashing firmware.bin at
- *     0x08020000, so a saved config survives firmware updates;
- *   - is far above the write-protected DFU bootloader (0x08000000-0x0801FFFF).
+ *     0x08020000. Flashing through the Frame1's hold-Up bootloader erases it
+ *     all the same (see config/frame1/README.md), so a saved config does not
+ *     survive an update done that way;
+ *   - is far above the Frame1 bootloader (0x08000000-0x0801FFFF).
  *
  * Saving streams the encoded protobuf straight into flash one 32-bit word at a
  * time (no RAM copy), computing the CRC on the way, and programs the header
