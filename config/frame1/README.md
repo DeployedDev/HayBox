@@ -177,10 +177,18 @@ sudo udevadm control --reload-rules && sudo udevadm trigger
 
 Saved settings
 are stored in a 16 KB region reserved at the top of flash
-(`0x0807C000`-`0x0807FFFF`), which is above anything `dfu-util` writes when
-flashing `firmware.bin`, so **your config survives firmware updates**. On first
-boot (or if the stored config fails its CRC check) the firmware writes the
-defaults there.
+(`0x0807C000`-`0x0807FFFF`). On first boot (or if the stored config fails its
+CRC check) the firmware writes the defaults there.
+
+**Flashing through the hold-Up bootloader erases the saved config**, even
+though the firmware file does not reach that region: that bootloader erases more
+than it is asked to. Export or write down your remaps before updating. This was
+checked with `dfu-util` on a Heavy: the config was there just before flashing
+`firmware.bin` at `0x08020000`, and blank right after. Frame1's updater goes
+through the same bootloader, so expect the same from it, but that has not been
+checked. Flashing through the ST ROM bootloader (the configurator's "Reboot to
+bootloader"), which erases in the chip's real 2 KB pages, should keep the
+config; that has not been checked either.
 
 ### Resetting the saved config
 
@@ -188,6 +196,12 @@ A firmware update can change the defaults (for example, adding the C-Left hold
 for N64), but a board that already has a saved config keeps using it. To get
 the new defaults, erase the saved config; the firmware rewrites the defaults on
 the next boot. **This discards your saved remaps and settings.**
+
+The simplest way is to flash the firmware with `dfu-util` through the hold-Up
+bootloader, as for any update: that erases the saved config too (see above).
+Unplug and replug with no buttons held, and the defaults are back.
+
+To erase only the saved config, without reflashing the firmware:
 
 1. Enter configurator mode (hold **Start** while plugging in) and use the
    configurator's "Reboot to bootloader" (the Power button on remapp.ing). The
@@ -337,6 +351,11 @@ The vendor bootloader advertises a flash layout that does not match the chip's
 the saved config) made it erase `0x08060000`-`0x0807FFFF` **and its own first
 page at `0x08000000`**, then hang. That page holds its vector table, so the
 board no longer started in any mode: no USB, no hold-Up, no console.
+
+A normal app flash at `0x08020000` through it is safe for the board, but also
+erases the saved config at `0x0807C000` (see
+[Configurator and saved config](#configurator-and-saved-config)). The first
+page of the bootloader was checked after such a flash and was intact.
 
 Through the hold-Up bootloader, only ever flash the app at `0x08020000`.
 Anything else (saved config, the bootloader area) goes through the ST ROM
