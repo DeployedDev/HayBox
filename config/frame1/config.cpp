@@ -93,6 +93,36 @@ const Pinout pinout = {
     .nunchuk_scl = -1,
 };
 
+/*
+ * Board power-up lines. Frame1's bootloader drives PC7, PC8 and PC14 high and
+ * PC10 low before it starts the app, and leaves them that way; on the Heavy,
+ * every button reads as pressed without them (see "What the vendor bootloader
+ * sets up" in the README). Drive them here as well, so the firmware does not
+ * depend on which bootloader started it. When the bootloader has already done
+ * it, as on every stock board, this changes nothing and costs no time; only
+ * when the lines were not yet driven is the bootloader's 100 ms settling wait
+ * needed before the buttons can be trusted.
+ */
+static void frame1_board_power_up() {
+    const uint32_t lines = (1u << 7) | (1u << 8);
+    bool already_driven = (RCC->AHBENR & RCC_AHBENR_GPIOCEN) &&
+                          ((GPIOC->MODER >> 14) & 0xFu) == 0x5u && // PC7, PC8 outputs
+                          (GPIOC->ODR & lines) == lines;
+
+    pinMode(PC7, OUTPUT);
+    pinMode(PC8, OUTPUT);
+    pinMode(PC14, OUTPUT);
+    pinMode(PC10, OUTPUT);
+    digitalWrite(PC7, HIGH);
+    digitalWrite(PC8, HIGH);
+    digitalWrite(PC14, HIGH);
+    digitalWrite(PC10, LOW);
+
+    if (!already_driven) {
+        delay(100);
+    }
+}
+
 CommunicationBackend **backends = nullptr;
 size_t backend_count;
 KeyboardMode *current_kb_mode = nullptr;
@@ -113,6 +143,8 @@ static void melee_tick() {
 }
 
 void setup() {
+    frame1_board_power_up();
+
     // STM32duino is a "non-built-in" TinyUSB core: unlike the RP2040 core, it does
     // not bring up the TinyUSB device stack before setup(), so we must. This runs
     // our F303 TinyUSB_Port_InitDevice() (USB clock/pins/IRQ) and tusb_init(). It
