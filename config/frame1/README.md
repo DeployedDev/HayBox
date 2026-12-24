@@ -187,8 +187,8 @@ checked with `dfu-util` on a Heavy: the config was there just before flashing
 `firmware.bin` at `0x08020000`, and blank right after. Frame1's updater goes
 through the same bootloader, so expect the same from it, but that has not been
 checked. Flashing through the ST ROM bootloader (the configurator's "Reboot to
-bootloader"), which erases in the chip's real 2 KB pages, should keep the
-config; that has not been checked either.
+bootloader"), which erases in the chip's real 2 KB pages, keeps the config; this
+was checked on a Heavy too. To update without losing your remaps, flash that way.
 
 ### Resetting the saved config
 
