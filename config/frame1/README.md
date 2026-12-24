@@ -34,7 +34,11 @@ unaffected by the limiter, as on the RP2040 boards.
 Tested on hardware with this build: USB mode with the Melee limiter active,
 and GameCube mode on a real GameCube and a real Wii, and (including Melee)
 through a Wii U style GameCube adapter (Input Integrity Lossless adapter) in
-Slippi Dolphin. If inputs ever drop or
+Slippi Dolphin. The GameCube reply timing was changed after those tests, for
+the official Nintendo adapter (WUP-028). With that change, a Frame1 Heavy in
+Melee mode was tested on the official adapter on a PC: every button and
+modifier read correctly, with no dropouts in about 9,000 readings. It has not
+been retested on a real console or the Lossless adapter since. If inputs ever drop or
 the controller disconnects in Melee on a GameCube adapter or console, please
 report it.
 
@@ -124,12 +128,55 @@ unanswered (no pak emulated).
 > Undo it afterwards with
 > `git checkout -- HAL/stm32/src/comms/console_detection.cpp`.
 
+### Official GameCube adapter: right trigger flickers by one step
+
+Read raw from an official GameCube adapter (WUP-028), the right trigger's
+analog value has its lowest bit set about 90% of the time whatever the
+controller sends: 1 instead of 0 at rest, 141 instead of 140 on a full press,
+dropping to the true value for two polls at a time in a repeating pattern. It
+is one step in 255 and has no effect in a game. It is not a firmware fault and
+there is nothing to fix on the controller:
+
+- It is the same with the upstream-HayBox Frame1 port, with stock firmware 2.3.1, and with a
+  Pico-based HayBox controller on the same adapter.
+- A test build that sent that bit as 0 and as 1, moved and lengthened the stop
+  bit (1 to 3 us), started the reply up to 20 us late and stretched the bit
+  cell to 4.5 us got the same 90% in every case.
+
+Only one adapter was tried, and not yet with an original GameCube controller.
+The same tests give the reply timing some measured margin on that adapter: it
+accepted every variation above, and rejected a 5 us bit cell.
+
+### J7 solder header
+
+The main board has an unpopulated six-hole header, `J7`, next to the ribbon
+socket (`J3`) that leads to the USB-C daughterboard. It carries the wire set of
+a GameCube controller cable. Hole 1 is the one nearest the ribbon socket, as
+marked on the component side:
+
+| J7 hole | Signal | Same net as daughterboard hole |
+|---|---|---|
+| 1, 2, 3 | Ground | 1 |
+| 4 | Console data (Joybus, `PD3`) | 2 |
+| 5 | Console 3.3 V | 5 |
+| 6 | 5 V | 6 |
+
+Holes 4 and 5 are joined by a 1 kΩ resistor (the data line's pull-up). The
+daughterboard's holes 3 and 4 are the USB data lines and are not on J7.
+
+This was measured with a multimeter on a Frame1 Heavy (board marked
+`FRAME1-HEAVY-V2`): continuity between the two headers and to ground, 5 V on
+hole 6 over USB, and on a GameCube adapter 3.1 V on hole 5 against a lower,
+pulsing level on hole 4. Soldering a cable to J7 has not been tried, and the
+Light's board has not been checked.
+
 ## Configurator and saved config
 
 Hold **C-Down** while plugging in to enter configurator mode. HayBox has no
 official hosted configurator; use a HayBox-compatible one such as
-[remapp.ing](https://remapp.ing/) (tested with the Frame1: remapping and saving
-both work). It uses Web Serial, so open it in a Chromium-based browser (Chrome,
+[remapp.ing](https://remapp.ing/) (remapping and saving were tested on the
+upstream-HayBox Frame1 port; on this build, connecting and "Reboot to
+bootloader" were). It uses Web Serial, so open it in a Chromium-based browser (Chrome,
 Chromium, Brave, Edge), click Connect and pick the Frame1's serial port.
 
 remapp.ing does not auto-detect the Frame1 (the firmware reports its device
@@ -166,10 +213,48 @@ the new defaults.
 
 Saved settings
 are stored in a 16 KB region reserved at the top of flash
-(`0x0807C000`-`0x0807FFFF`), which is above anything `dfu-util` writes when
-flashing `firmware.bin`, so **your config survives firmware updates**. On first
-boot (or if the stored config fails its CRC check) the firmware writes the
-defaults there.
+(`0x0807C000`-`0x0807FFFF`). On first boot (or if the stored config fails its
+CRC check) the firmware writes the defaults there.
+
+**Flashing through the hold-Up bootloader erases the saved config**, even
+though the firmware file does not reach that region: that bootloader erases more
+than it is asked to. Export or write down your remaps before updating. This was
+checked with `dfu-util` on a Heavy: the config was there just before flashing
+`firmware.bin` at `0x08020000`, and blank right after. Frame1's updater goes
+through the same bootloader, so expect the same from it, but that has not been
+checked. Flashing through the ST ROM bootloader (the configurator's "Reboot to
+bootloader"), which erases in the chip's real 2 KB pages, keeps the config; this
+was checked on a Heavy too.
+
+### Resetting the saved config
+
+A board that already has a saved config keeps using it after an update that
+leaves it in place, even if the new firmware has different defaults. To get the
+defaults, erase the saved config; the firmware rewrites them on the next boot.
+**This discards your saved remaps and settings.**
+
+The simplest way is to flash the firmware with `dfu-util` through the hold-Up
+bootloader, as for any update: that erases the saved config too (see above).
+Unplug and replug with no buttons held, and the defaults are back.
+
+To erase only the saved config, without reflashing the firmware:
+
+1. Enter configurator mode (hold **C-Down** while plugging in) and use the
+   configurator's "Reboot to bootloader" (the Power button on remapp.ing). The
+   board enumerates as `0483:df11` "STM32 BOOTLOADER".
+2. Write 16 KB of blank flash over the config region:
+
+   ```sh
+   head -c 16384 /dev/zero | tr '\0' '\377' > blank16k.bin
+   dfu-util -a 0 -s 0x0807C000 -D blank16k.bin
+   ```
+
+3. Unplug and replug with no buttons held.
+
+Only do this through the "STM32 BOOTLOADER" entered from the configurator.
+**Never do it through the hold-Up bootloader**: writing at `0x0807C000` there
+erased that bootloader's own first page and left the board unable to start
+(see [Bootloader, flash layout and recovery](#bootloader-flash-layout-and-recovery)).
 
 ## Build & flash
 
@@ -177,7 +262,7 @@ defaults there.
 pio run -e frame1
 ```
 
-The controller uses a protected DFU bootloader at `0x08000000`; the app lives
+The controller has a vendor DFU bootloader at `0x08000000`; the app lives
 above it at `0x08020000`. To flash:
 
 1. Hold **Up** and plug in the USB cable (this enters DFU — it enumerates as
@@ -188,15 +273,17 @@ above it at `0x08020000`. To flash:
    dfu-util -a 0 -s 0x08020000 -D .pio/build/frame1/firmware.bin
    ```
 
-Recovery is always hold-**Up** at power-on, so a bad flash cannot brick the
-board.
+A bad flash of the app cannot brick the board: hold **Up** at power-on and
+flash again. That only holds while everything you write through this
+bootloader stays inside the app area (`0x08020000`-`0x0807BFFF`). Flashing
+`firmware.bin` or `firmware.hex` as described here always does.
 
 DFU can also be entered without replugging: in configurator mode, a
 configurator's "Reboot to bootloader" command (in remapp.ing: the Power button)
 restarts the board into the STM32's built-in ROM bootloader. It also enumerates
 as `0483:df11` ("STM32 BOOTLOADER") and takes the same `dfu-util` command.
-Unlike the hold-**Up** bootloader it is not known to protect the Frame1
-bootloader at `0x08000000`, so only flash at `0x08020000` through it.
+It will write anywhere it is told to, including over the vendor bootloader at
+`0x08000000`, so only flash at `0x08020000` through it.
 
 ### Flashing a prebuilt image (Windows, or without PlatformIO)
 
@@ -226,6 +313,147 @@ drivers for the DFU device and conflict):
 
 On Windows a bare plug-in (XInput) is recognised as an Xbox 360 controller and
 works in Dolphin through its native XInput backend with no extra mapping.
+
+## Bootloader, flash layout and recovery
+
+Found the hard way on a Heavy, then confirmed by reading the vendor bootloader
+out of a Light. None of this matters for normal firmware updates.
+
+### Memory map
+
+Flash, 512 KB in 2 KB pages. The last column is the block each range falls in
+according to the hold-Up bootloader, which reports
+`02*016Ka,02*016Kg,01*064Kg,03*128Kg` (`a` = read-only, `g` = readable,
+erasable and writable):
+
+| Range | Size | Contents | Hold-Up bootloader's block |
+|---|---|---|---|
+| `0x08000000`-`0x080007FF` | 2 KB | Vendor bootloader, first page (vector table) | 16 KB, "read-only" |
+| `0x08000800`-`0x08007FFF` | 30 KB | Vendor bootloader | 2 x 16 KB, "read-only" |
+| `0x08008000`-`0x08008ACF` | 2.7 KB | Vendor bootloader, end | 16 KB, writable |
+| `0x08008AD0`-`0x0800BFFF` | 13.3 KB | Blank | same 16 KB block |
+| `0x0800C000`-`0x0800FFFF` | 16 KB | Blank | 16 KB, writable |
+| `0x08010000`-`0x0801FFFF` | 64 KB | Blank | 64 KB, writable |
+| `0x08020000`-`0x0803FFFF` | 128 KB | App. A HayBox build is about 105 KB | 128 KB, writable |
+| `0x08040000`-`0x0805FFFF` | 128 KB | App area, unused | 128 KB, writable |
+| `0x08060000`-`0x0807BFFF` | 112 KB | App area, unused | 128 KB, writable |
+| `0x0807C000`-`0x0807FFFF` | 16 KB | HayBox saved config (under 1 KB used) | same 128 KB block |
+
+The hold-Up bootloader's blocks are not the chip's real 2 KB pages, and its
+"read-only" label is not reliable: it has erased its own first page (see
+[below](#never-write-outside-the-app-area-through-the-hold-up-bootloader)).
+The map was read over USB from one Heavy and one Light, and the same text is
+stored in the bootloader at `0x08008978`. It applies to boards that show up as
+`STM32 DownLoad Firmware Update` with Up held; other Frame1s may have a
+different bootloader.
+
+Space is not a constraint: the app area is 368 KB, with more than 260 KB free.
+Leave the blank part of the bootloader area alone.
+
+Other memory in the chip (sizes and addresses from ST's documentation for the
+STM32F303xE):
+
+| Range | Size | Contents |
+|---|---|---|
+| `0x10000000`-`0x10003FFF` | 16 KB | CCM RAM. HayBox uses the first word to request "Reboot to bootloader" |
+| `0x1FFFD800`-`0x1FFFF7FF` | 8 KB | ST ROM bootloader, cannot be erased |
+| `0x1FFFF800`-`0x1FFFF80F` | 16 bytes | Option bytes (chip-level settings). Do not write here |
+| `0x20000000`-`0x2000FFFF` | 64 KB | Main RAM |
+| `0x40000000` and up | | Peripheral registers, not storage |
+
+The board also has a separate 8 KB I2C EEPROM (U2, 24C64). According to
+[bennynaftali's hardware notes](https://github.com/bennynaftali/HayBox/blob/frame1-light/config/frame1/docs/hardware.md)
+the stock firmware keeps its profiles there; that has not been checked here.
+HayBox does not use it.
+
+### The two bootloaders
+
+| | Hold **Up** at plug-in | Configurator "Reboot to bootloader", or BOOT0 high at power-up |
+|---|---|---|
+| What it is | Vendor bootloader in flash | ST's ROM bootloader, built into the chip |
+| USB product string | `STM32 DownLoad Firmware Update` | `STM32  BOOTLOADER` |
+| `dfu-util -l` layout | `02*016Ka,02*016Kg,01*064Kg,03*128Kg` | `256*0002Kg` |
+| Can it be erased? | Yes, it lives in flash | No |
+
+The vendor bootloader build is the same on a Heavy and a Light: 33 KB that
+survived on the Heavy matched the Light byte for byte, and the Light's first
+2 KB page, written to the Heavy, brought its bootloader back to full working
+order. One build serves both boards and reads the PB12/PB13 straps at start-up.
+
+### Never write outside the app area through the hold-Up bootloader
+
+The vendor bootloader advertises a flash layout that does not match the chip's
+2 KB pages. A `dfu-util` write at `0x0807C000` through it (an attempt to reset
+the saved config) made it erase `0x08060000`-`0x0807FFFF` **and its own first
+page at `0x08000000`**, then hang. That page holds its vector table, so the
+board no longer started in any mode: no USB, no hold-Up, no console.
+
+A normal app flash at `0x08020000` through it is safe for the board, but also
+erases the saved config at `0x0807C000` (see
+[Configurator and saved config](#configurator-and-saved-config)). The first
+page of the bootloader was checked after such a flash and was intact.
+
+Through the hold-Up bootloader, only ever flash the app at `0x08020000`.
+Anything else (saved config, the bootloader area) goes through the ST ROM
+bootloader, with care.
+
+### Back up your bootloader
+
+Reading is safe and worth doing once. Hold **Up**, plug in, then:
+
+```sh
+dfu-util -a 0 -s 0x08000000:131072 -U frame1_bootloader.bin
+sha256sum frame1_bootloader.bin
+```
+
+Note the capital `-U` (read from the board). `-D` writes; never use `-D` with
+an address below `0x08020000`. The Light this was read from gives
+`179067b596bbb200597661cf31ef4df88ad1b5256d3842171b0ecea4a1a1a5d0`.
+The bootloader is the vendor's code, so keep your copy to yourself; compare
+hashes instead of sharing files.
+
+### Recovering a board whose bootloader is damaged
+
+The ST ROM bootloader cannot be erased, so the board is recoverable as long as
+BOOT0 can be held high while power is applied.
+
+- **BOOT0** is LQFP pin 94. On the Heavy (`FRAME1-HEAVY-V2`) its 100 kΩ
+  pull-down is **R8**, above U1 next to R11/R12. One pad of R8 is ground (under
+  1 Ω to the USB-C shell); the other is BOOT0 (about 100 kΩ to ground).
+- BOOT0 is read only at power-up. Connect the BOOT0 pad of R8 to 5 V (J7 hole
+  6) through a few kΩ **before** plugging in, and keep it there while the cable
+  goes in. A multimeter in its low-impedance (Lo-Z) voltage mode across those
+  two points works as that resistor. Do not use a bare wire.
+- The board then enumerates as `STM32  BOOTLOADER`. Take a full backup first
+  (`dfu-util -a 0 -s 0x08000000:524288 -U full.bin`), then write back whatever
+  was lost. Here that was the first 2 KB page, restored from a backup of the
+  same page.
+
+Without a bootloader backup, a small replacement boot stub in that first page
+is enough to run the board. One was written and tested on the Heavy with both
+HayBox and stock firmware 2.3.1, on USB and through a GameCube adapter: it does
+the board setup below, enters the ST ROM bootloader if Up is held, and
+otherwise starts the app at `0x08020000`. Its source and instructions are in
+[`tools/frame1_boot_stub/`](https://github.com/DeployedDev/HayBox/tree/frame1-stm32-port/tools/frame1_boot_stub)
+on the `frame1-stm32-port` branch.
+
+### What the vendor bootloader sets up before starting the app
+
+Read out of the vendor bootloader. The first item matters to anyone starting
+the app some other way (a different bootloader, a debugger):
+
+- **PC7, PC8 and PC14 driven high, PC10 driven low**, and left that way. On the
+  Heavy, without this every button reads as pressed (observed with PC7/PC8/PC14
+  not driven; which of the three is responsible was not isolated). This
+  firmware drives the same four lines itself at start-up (`config.cpp`,
+  `frame1_board_power_up()`), so it also works when started some other way.
+- PE9 (Up) and PB12/PB13 (Heavy/Light straps) as inputs with pull-ups. After
+  100 ms, Up is read once, with the same Heavy/Light polarity rule the app uses.
+- System clock already on the 8 MHz crystal x9 PLL (72 MHz) with a 1 ms
+  SysTick running. HayBox also starts correctly from the power-on clock state;
+  stock 2.3.1 was only tried with the 72 MHz state.
+- Holding Up enters the bootloader on a console or adapter too, not only on a
+  PC.
 
 ## Using with Dolphin (DInput mode - hold Z at plug-in)
 
