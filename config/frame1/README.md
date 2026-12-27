@@ -103,11 +103,13 @@ there. The switches sit in sockets and can be replaced.
 
 ### Measured on both boards with a diagnostic build
 
-A test build (not in this repository) was run on one Heavy and one Light, on
-USB only. It tested each chip pin with the chip's weak internal pull-up and
+A test build (not in this repository) was run on one Heavy and one Light. On
+USB it tested each chip pin with the chip's weak internal pull-up and
 pull-down, read the memory chip without writing to it, and drove six control
 pins low and high one at a time while the PC logged whether the controller
-stayed on USB.
+stayed on USB. On an official GameCube adapter it then went through every
+combination of `PC9`, `PC10` and `PC11`, and `PC14` low, and counted the
+adapter's pulses arriving on the console data pin `PD3`.
 
 | | Heavy | Light |
 |---|---|---|
@@ -118,7 +120,8 @@ stayed on USB.
 | `PC7` / `PC8` low | 10 buttons each read as pressed | No button changes |
 | Buttons valid after `PC7` / `PC8` go high | 0.33 to 0.48 ms | Not applicable |
 | `PC10` high, `PC9` high or `PC11` low | Controller leaves USB, and returns when the pin is released | Same |
-| `PC14` low or high | No effect on USB or on any button | Same |
+| `PC9`, `PC10`, `PC11` in all eight combinations, on the adapter | `PD3` receives the adapter's signal in every one (1,795 to 1,809 pulses in 0.2 s) | Same (1,800 to 1,809) |
+| `PC14` low or high | No effect on USB, on any button or on `PD3` | Same |
 | `PB7`, `PB8`, `PB9` | Held high by the board | Same |
 | Memory chip | Answers at I2C address `0x57` on `PB8`/`PB9`, 8 KB | Same |
 | 8 MHz crystal against the PC's USB frames | 71,999 cycles per ms (72,000 nominal) | Same |
@@ -126,13 +129,16 @@ stayed on USB.
 
 Notes:
 
-- `PC9`, `PC10` and `PC11` behaved the same on both boards. As the board leaves
-  them, `PC9` and `PC10` are low and `PC11` is high, and USB works. This agrees
-  with
-  [bennynaftali's hardware notes](https://github.com/bennynaftali/HayBox/blob/frame1-light/config/frame1/docs/hardware.md),
-  which describe `PC9`/`PC11` as selecting between USB and the console line.
-  The console side has not been tested here, so what each pin does to the
-  console line, and the exact role of `PC10`, are still unknown.
+- `PC9`, `PC10` and `PC11` only switch the USB lines, and behaved the same on
+  both boards. As the board leaves them, `PC9` and `PC10` are low and `PC11`
+  is high, and USB works; `PC10` high, `PC9` high or `PC11` low each take the
+  controller off USB. The console line reaches `PD3` whatever they are set to,
+  and no other chip pin showed any activity on the adapter.
+  [bennynaftali's hardware notes](https://github.com/bennynaftali/HayBox/blob/frame1-light/config/frame1/docs/hardware.md)
+  describe `PC9`/`PC11` as selecting between USB and the console line; here
+  they did not affect the console line. Why the stock firmware switches USB
+  off is not known. This was measured on the official adapter with one cable,
+  not on a console. The firmware leaves these pins as the board sets them.
 - The Light relies on the chip's internal pull-ups for its buttons and its two
   strap pins. The firmware turns them on, as the vendor bootloader does for the
   straps.
