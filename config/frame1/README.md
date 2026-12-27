@@ -109,6 +109,7 @@ there. The switches sit in sockets and can be replaced.
 | **Z** | DInput HID gamepad | `239a:cafe Adafruit FRAME1` |
 | **X** | Nintendo Switch | `0f0d:0092` HORI POKKEN CONTROLLER |
 | **C-Down** | Configurator (serial) | `239a:cafe` CDC serial port |
+| **C-Left** | N64 (console mode, forced) | none: not a USB device |
 
 (The Configurator hold is **C-Down** in this tree, matching its RP2040 boards;
 upstream HayBox uses Start.) **Up** is reserved: it enters the DFU bootloader
@@ -124,6 +125,17 @@ host answers instead of a USB host, the board runs the GameCube backend and
 starts in the Switch backend's default profile (Ultimate), instead of the Melee
 profile it starts in with nothing held. This is a Frame1 addition; the tree's
 RP2040 boards do not respond at all in that case.
+
+Holding **C-Left** starts the N64 backend directly, without console
+detection. A real N64 is detected without it; the hold is for adapters that
+speak both GameCube and N64 (such as the Raphnet), which answer the GameCube
+probe first and would otherwise always get GameCube mode. Like the other
+holds it applies whatever the board is plugged into, so over USB or on a
+GameCube the controller does not respond until it is replugged without the
+hold. This is a Frame1 addition; the tree's RP2040 boards have no N64 hold.
+It is part of the default config, so a board that already has a saved config
+keeps its old holds until that config is reset (see
+[Resetting the saved config](#resetting-the-saved-config)).
 
 ## Console support (wired)
 
@@ -166,8 +178,9 @@ unanswered (no pak emulated).
 > **Testing N64 through a GameCube/N64 adapter:** adapters that speak both
 > protocols (such as the Raphnet) answer the GameCube probe, so the board starts
 > in GameCube mode on them. A real N64 never does, so this only affects testing.
-> To test N64 on such an adapter, temporarily skip the GameCube probe on your
-> machine (don't commit this):
+> To get N64 mode on such an adapter, hold **C-Left** while plugging in (see
+> [USB modes](#usb-modes-hold-while-plugging-in)). The older way is to
+> temporarily skip the GameCube probe on your machine (don't commit this):
 >
 > ```sh
 > sed -i 's/} else if (GamecubeConsole(pinout.joybus_data)/} else if (false \&\& GamecubeConsole(pinout.joybus_data)/' HAL/stm32/src/comms/console_detection.cpp

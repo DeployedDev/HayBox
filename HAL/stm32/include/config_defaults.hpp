@@ -10,9 +10,9 @@
  * Identical to HAL/pico/include/config_defaults.hpp (the ruleset-compliant
  * defaults), including the backend list: XInput, DInput, Nintendo Switch,
  * GameCube, N64, NES, SNES and the Configurator. Game-mode profiles, their
- * activation combos, SOCD settings and the plug-in holds are byte-for-byte the
- * pico's, so nothing needs relearning from any other board running this
- * firmware.
+ * activation combos, SOCD settings and the plug-in holds are the pico's, so
+ * nothing needs relearning from any other board running this firmware. One
+ * addition: hold C-Left = N64, skipping detection (see the N64 entry below).
  */
 
 // clang-format off
@@ -124,6 +124,9 @@ const Config default_config = {
         CommunicationBackendConfig {
             .backend_id = COMMS_BACKEND_N64,
             .default_mode_config = 1,
+            // Frame1 addition: the pico defaults give N64 no plug-in hold.
+            .activation_binding_count = 1,
+            .activation_binding = { BTN_RT3 },
         },
         CommunicationBackendConfig {
             .backend_id = COMMS_BACKEND_NES,
