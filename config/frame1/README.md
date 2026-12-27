@@ -59,6 +59,48 @@ Both models have been tested on hardware with one firmware build of the
 upstream-HayBox Frame1 port, which uses the same strap logic: USB mode (evtest
 and Dolphin) and N64 (through a Raphnet N64-to-USB adapter).
 
+### Board differences
+
+From photos of one of each, a Heavy marked `FRAME1-HEAVY-V2` and a Light marked
+`FRAME1 LIGHT v2`. The table was read from the visible copper and part
+markings; the notes below it were measured with a test build of the
+upstream-HayBox Frame1 port, which shares this hardware layer:
+
+| | Heavy | Light |
+|---|---|---|
+| Switches | 20 optical: an infrared LED (`IR1`-`IR20`) facing a light sensor (`PT1`-`PT20`) | 20 mechanical, in sockets |
+| Extra power supply (`U5`, coil `L1`) | Fitted, apparently for the optical switches | Not fitted |
+| `PC7`, `PC8` | Switch supply enables, half the switches each | No visible connection |
+| `PC14` | Runs to transistor `Q3`; not needed by the switches | Same |
+| USB-C socket | On a daughterboard, by ribbon cable (`J3`) | On the main board (`J2`) |
+| Main chip, 8 MHz crystal, 24C64 memory chip, `J6`, `J7`, programming port | Fitted (`J7` is empty holes) | Same |
+
+For the firmware, only the switch polarity and the Heavy's switch supply matter,
+and one build handles both. The power-up lines are driven on the Light too, as
+the vendor bootloader does. The debounce adds no delay to a press on either
+model: a change is reported at once, and only further changes in the next 5 ms
+are ignored.
+
+Measured on the Heavy:
+
+- With `PC7` low or not driven, R, Y, LS, MS, B, X, Z, Up, C-Up and C-Right
+  read as pressed. With `PC8` low or not driven, L, Left, Down, Right, Mod X,
+  Mod Y, Start, A, C-Down and C-Left do. `PC14` makes no difference. Once the
+  line is driven high again, the buttons read correctly within 0.5 ms.
+- The optical switches do not bounce: in about 2,300 recorded presses and
+  releases, no button changed twice within 2 ms.
+- Scanning the 20 buttons takes 15 us (it took 51 us before the scan read each
+  GPIO port once). In Melee mode that scan runs 2,000 times a second.
+
+The same recording on a Light (bought used) shows its mechanical switches do
+bounce: about half of all presses and releases, usually for under 0.1 ms, and
+for less than 7 ms in 99% of cases. Replaying about 3,100 of them against the
+5 ms debounce, 1.5% would still let through a brief flicker: the button
+registers, drops out for about 5 ms, then registers again. Three switches
+(Down, Left and Y) accounted for most of those, and most buttons had none, so
+a Light that shows double inputs on a button most likely has a worn switch
+there. The switches sit in sockets and can be replaced.
+
 ## USB modes (hold while plugging in)
 
 | Hold at plug-in | Mode | Enumerates as |
@@ -167,8 +209,14 @@ daughterboard's holes 3 and 4 are the USB data lines and are not on J7.
 This was measured with a multimeter on a Frame1 Heavy (board marked
 `FRAME1-HEAVY-V2`): continuity between the two headers and to ground, 5 V on
 hole 6 over USB, and on a GameCube adapter 3.1 V on hole 5 against a lower,
-pulsing level on hole 4. Soldering a cable to J7 has not been tried, and the
-Light's board has not been checked.
+pulsing level on hole 4. Soldering a cable to J7 has not been tried.
+
+The Light (board marked `FRAME1 LIGHT v2`) has a `J7` with the same hole
+numbering and, measured the same way, the same signals: holes 1 to 3 at under
+1 Ω to ground, 1 kΩ between holes 4 and 5, 5.1 V on hole 6 over USB, and on a
+GameCube adapter 3.3 V on hole 5, 3.2 V on hole 4 and 4.9 V on hole 6. Its
+USB-C socket is on the main board, so there is no daughterboard header to
+compare with.
 
 ## Configurator and saved config
 
@@ -444,7 +492,10 @@ the app some other way (a different bootloader, a debugger):
 
 - **PC7, PC8 and PC14 driven high, PC10 driven low**, and left that way. On the
   Heavy, without this every button reads as pressed (observed with PC7/PC8/PC14
-  not driven; which of the three is responsible was not isolated). This
+  not driven). PC7 and PC8 are the cause: each enables the supply for half of
+  the Heavy's optical switches (measured one line at a time, see "Board
+  differences"). PC14 runs to transistor `Q3`, which appears to switch a contact
+  of the unused `J6` connector, and is not needed by the switches. This
   firmware drives the same four lines itself at start-up (`config.cpp`,
   `frame1_board_power_up()`), so it also works when started some other way.
 - PE9 (Up) and PB12/PB13 (Heavy/Light straps) as inputs with pull-ups. After
