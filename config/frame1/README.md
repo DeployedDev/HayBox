@@ -462,25 +462,37 @@ the file is small enough (see below), but also erases the saved config at
 [Configurator and saved config](#configurator-and-saved-config)). The first
 page of the bootloader was checked after such a flash and was intact.
 
-**Check the size of `firmware.bin` before flashing it this way.** A 143,492
-byte file flashed at `0x08020000` did the same damage as the write above: the
-bootloader hung on an erase command and its first page at `0x08000000` was
-erased, so the board no longer started in any mode. Nothing of the file had
-been written yet.
-
-| `firmware.bin` size | Result through the hold-Up bootloader |
-|---|---|
-| up to 121,612 bytes | Worked every time (many flashes, Heavy and Light) |
-| 121,613 to 143,491 bytes | Not tested |
-| 143,492 bytes | Erased the bootloader's first page (one attempt, Heavy) |
-
-The limit is estimated to be 131,072 bytes (128 KB). The bootloader describes
-the app area as 128 KB blocks starting at `0x08020000`, `dfu-util` sends one
-erase command per block the file reaches, and the failure came on the first
-erase command for the second block. This is an estimate from that layout and
-has not been measured, so treat anything over 121,612 bytes as unproven. The
+**Check the size of `firmware.bin` before flashing it this way.** The firmware
+must be no larger than 131,072 bytes (128 KB). A 143,492 byte file flashed at
+`0x08020000` did the same damage as the write above: the bootloader hung on an
+erase command and its first page at `0x08000000` was erased, so the board no
+longer started in any mode. Nothing of the file had been written yet. The
 normal build is about 105 KB. A larger file goes through the ST ROM
 bootloader, which has no such limit.
+
+The cause, read out of the vendor bootloader's erase routine: for every erase
+command it erases 192 pages of 2 KB (384 KB) from the address it is given,
+whatever block sizes it advertises, and it does not check where flash ends.
+
+| Erase command at | Range erased | Result |
+|---|---|---|
+| `0x08020000` | `0x08020000`-`0x0807FFFF` | Ends exactly at the end of flash. Safe, but takes the saved config with it |
+| `0x08040000` | runs 128 KB past the end | Wraps to `0x08000000` and erases the bootloader's first page (the 143,492 byte file) |
+| `0x08060000` | runs 256 KB past the end | Same (the write at `0x0807C000`) |
+
+The erase routine is itself in that first page, so the bootloader stops as
+soon as the page is gone. That is why only the first page is lost each time.
+The wrap past the end of flash is what the chip did both times; it is not
+something the code asks for.
+
+`dfu-util` sends one erase command per advertised block the firmware reaches,
+and the first block is the 128 KB at `0x08020000`, so a second erase command
+is sent as soon as the firmware is one byte over 131,072. (`firmware.bin` ends
+with a 16 byte DFU suffix that is not written, so the file itself may be 16
+bytes larger.) Files up to 121,612 bytes have been flashed this way many
+times; sizes between that and the limit have not been tried. The limit is for
+`dfu-util`: a tool that sends erase commands for other addresses could trigger
+this at any size.
 
 Through the hold-Up bootloader, only ever flash the app at `0x08020000`.
 Anything else (saved config, the bootloader area) goes through the ST ROM
