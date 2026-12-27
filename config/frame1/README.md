@@ -402,10 +402,31 @@ the saved config) made it erase `0x08060000`-`0x0807FFFF` **and its own first
 page at `0x08000000`**, then hang. That page holds its vector table, so the
 board no longer started in any mode: no USB, no hold-Up, no console.
 
-A normal app flash at `0x08020000` through it is safe for the board, but also
-erases the saved config at `0x0807C000` (see
+A normal app flash at `0x08020000` through it is safe for the board as long as
+the file is small enough (see below), but also erases the saved config at
+`0x0807C000` (see
 [Configurator and saved config](#configurator-and-saved-config)). The first
 page of the bootloader was checked after such a flash and was intact.
+
+**Check the size of `firmware.bin` before flashing it this way.** A 143,492
+byte file flashed at `0x08020000` did the same damage as the write above: the
+bootloader hung on an erase command and its first page at `0x08000000` was
+erased, so the board no longer started in any mode. Nothing of the file had
+been written yet.
+
+| `firmware.bin` size | Result through the hold-Up bootloader |
+|---|---|
+| up to 121,612 bytes | Worked every time (many flashes, Heavy and Light) |
+| 121,613 to 143,491 bytes | Not tested |
+| 143,492 bytes | Erased the bootloader's first page (one attempt, Heavy) |
+
+The limit is estimated to be 131,072 bytes (128 KB). The bootloader describes
+the app area as 128 KB blocks starting at `0x08020000`, `dfu-util` sends one
+erase command per block the file reaches, and the failure came on the first
+erase command for the second block. This is an estimate from that layout and
+has not been measured, so treat anything over 121,612 bytes as unproven. The
+normal build is about 105 KB. A larger file goes through the ST ROM
+bootloader, which has no such limit.
 
 Through the hold-Up bootloader, only ever flash the app at `0x08020000`.
 Anything else (saved config, the bootloader area) goes through the ST ROM
