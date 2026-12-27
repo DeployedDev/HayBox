@@ -1,4 +1,4 @@
-# Frame1 Heavy and Light (STM32F303VE) - ruleset-compliant build
+# Frame1 Heavy and Light (STM32F303VET6) - ruleset-compliant build
 
 Port of the **ruleset-compliant HayBox** (CarVac's tree, the firmware line
 approved under the GENESIS / Melee controller ruleset) for the Frame1 Heavy and

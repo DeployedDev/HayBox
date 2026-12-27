@@ -18,7 +18,7 @@
     "svd_path": "STM32F303.svd"
   },
   "frameworks": ["arduino", "cmsis", "stm32cube"],
-  "name": "Frame1 (STM32F303VE)",
+  "name": "Frame1 (STM32F303VET6)",
   "upload": {
     "maximum_ram_size": 65536,
     "maximum_size": 507904,
