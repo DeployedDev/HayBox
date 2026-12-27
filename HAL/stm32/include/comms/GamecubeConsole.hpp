@@ -32,11 +32,12 @@ class GamecubeConsole {
 
     void Init();
 
-    // Active detection for the data-pin scan; mirror of N64Console::DetectActive.
-    // Answers identify (0x00/0xFF) and origin (0x41/0x42); returns 1 when a real
-    // poll (0x40) arrives (this IS the data pin), 0 on non-GameCube Joybus
-    // traffic, -1 if the pin was idle. Runs at most budget_ms.
-    int DetectActive(uint32_t budget_ms);
+    // Detection; mirror of N64Console::DetectActive. Answers identify
+    // (0x00/0xFF) and origin (0x41/0x42); returns 1 when a real poll (0x40)
+    // arrives, 0 on Joybus traffic without a GameCube poll, -1 if the pin was
+    // idle. Makes `attempts` attempts, each waiting up to `attempt_timeout_ms`
+    // for one command, as joybus-pio's Detect() does.
+    int DetectActive(uint8_t attempts, uint32_t attempt_timeout_ms);
 
     GcPollStatus WaitForPollStart();
     GcPollStatus WaitForPollEnd();

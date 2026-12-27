@@ -14,28 +14,21 @@ N64Console::N64Console(uint8_t data_pin) : _io(data_pin) {}
 
 void N64Console::Init() { _io.Init(); }
 
-int N64Console::DetectActive(uint32_t budget_ms) {
-    _io.BeginListen();  // pulled-up listen: floating candidate pins read HIGH
+int N64Console::DetectActive(uint8_t attempts, uint32_t attempt_timeout_ms) {
+    _io.BeginListen();  // pulled-up listen: a floating pin reads HIGH
 
-    const uint32_t idle_giveup_ms = 8;  // no traffic within this -> idle pin
-    uint32_t start = millis();
     bool saw_traffic = false;
     bool driving = false;
 
-    while ((millis() - start) < budget_ms) {
-        if (!saw_traffic && (millis() - start) >= idle_giveup_ms) break;
-
-        // Listen with IRQs masked so the command's first edge is caught on time
-        // (see WaitForPoll); each pass is bounded to ~0.5 ms by ListenChunk().
-        noInterrupts();
+    // As in joybus-pio's Detect(): each attempt waits for one command, a
+    // timeout or an unwanted command uses the attempt up, and an identify
+    // starts the count again.
+    for (uint8_t attempt = 0; attempt < attempts; attempt++) {
         uint8_t cmd = 0;
-        int r = _io.ReadBytesEx(&cmd, 1, _io.ListenChunk());
-        if (r <= 0) {
-            if (r < 0) _io.WaitLineIdle();  // framing error mid-command: resync
-            interrupts();
-            __ISB();  // brief IRQ window (SysTick / millis)
+        if (!_io.WaitForCommand(&cmd, attempt_timeout_ms)) {
             continue;
         }
+        // IRQs are masked from here until each case re-enables them.
         saw_traffic = true;
         if (!driving) {
             // Real low-going traffic: this is a live line. Enable the open-drain
@@ -50,8 +43,9 @@ int N64Console::DetectActive(uint32_t budget_ms) {
                 _io.SendBytes(N64_ID, sizeof(N64_ID));
                 _io.SendStopBit();
                 interrupts();
+                attempt = 0;
                 break;
-            case 0x01:  // poll: host accepted us and is polling -> this is the pin
+            case 0x01:  // poll: host accepted us and is polling -> N64
                 interrupts();
                 return 1;
             default:  // unknown command (incl. pak 0x02/0x03): let it finish, no reply

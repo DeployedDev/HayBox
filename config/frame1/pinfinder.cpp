@@ -87,7 +87,8 @@ const Candidate kCandidates[] = {
 };
 constexpr size_t kCandidateCount = sizeof(kCandidates) / sizeof(kCandidates[0]);
 
-constexpr uint32_t kHuntWindowMs = 120;  // max active-probe window per pin
+constexpr uint32_t kIdleSkipMs = 8;    // no command within this -> idle pin
+constexpr uint8_t kHuntAttempts = 15;  // then this many 8 ms attempts (~120 ms)
 
 void scratch_write(uint8_t idx, uint8_t status, uint8_t rawpin, uint8_t released, uint8_t driven) {
     HAL_FLASH_Unlock();
@@ -222,7 +223,14 @@ void hunt_mode() {
         if (!pin_idles_high(pin)) {
             continue;  // idles low -> not a Joybus line
         }
-        int r = N64Console(pin).DetectActive(kHuntWindowMs);
+        // One short attempt first, so idle pins are skipped quickly.
+        int r = N64Console(pin).DetectActive(1, kIdleSkipMs);
+        if (r == 0) {
+            r = N64Console(pin).DetectActive(kHuntAttempts, kIdleSkipMs);
+            if (r < 0) {
+                r = 0;  // there was traffic on the first attempt
+            }
+        }
         if (r == 1) {
             locked_idx = (int)i;
             break;

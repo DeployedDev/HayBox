@@ -29,13 +29,14 @@ class N64Console {
 
     void Init();
 
-    // Active detection for the data-pin scan. Behaves as a controller on the
-    // pin: answers the identify (0x00/0xFF) so a host that only polls after a
-    // valid reply (Raphnet adapter, real consoles) advances to polling. Returns
-    // 1 if a real poll (0x01) arrives (this IS the data pin), 0 if the pin
-    // carried Joybus traffic but no N64 poll, -1 if the pin was idle. Runs at
-    // most budget_ms; idle pins bail fast.
-    int DetectActive(uint32_t budget_ms);
+    // Detection. Behaves as a controller on the pin: answers the identify
+    // (0x00/0xFF) so a host that only polls after a valid reply (Raphnet
+    // adapter, real consoles) advances to polling. Returns 1 if a real poll
+    // (0x01) arrives, 0 if the pin carried Joybus traffic but no N64 poll, -1
+    // if the pin was idle. Makes `attempts` attempts, each waiting up to
+    // `attempt_timeout_ms` for one command; an identify starts the count again,
+    // as in joybus-pio's Detect().
+    int DetectActive(uint8_t attempts, uint32_t attempt_timeout_ms);
 
     N64PollStatus WaitForPoll();
     void SendReport(const n64_report_t *report);

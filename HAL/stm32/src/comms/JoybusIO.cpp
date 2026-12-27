@@ -216,6 +216,26 @@ JB_RAMFUNC bool JoybusIO::WaitCommandEnd(uint8_t total_bits) {
     }
 }
 
+bool JoybusIO::WaitForCommand(uint8_t *cmd, uint32_t timeout_ms) {
+    const uint32_t start = millis();
+    while ((millis() - start) < timeout_ms) {
+        noInterrupts();
+        const int r = ReadBytesEx(cmd, 1, _chunk);
+        if (r == 1) {
+            return true;  // IRQs stay masked for the caller's reply
+        }
+        if (r < 0) {
+            WaitLineIdle();  // framing error mid-command: resync
+        }
+        interrupts();
+        __ISB();  // brief IRQ window (SysTick / millis)
+        if (r < 0) {
+            return false;
+        }
+    }
+    return false;
+}
+
 void JoybusIO::BeginListen() {
     Init();                       // resolve _pn, timing constants, enable DWT
     pinMode(_pin, INPUT_PULLUP);  // listen only: idle/unconnected pins read HIGH,
