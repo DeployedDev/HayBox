@@ -15,8 +15,6 @@ GamecubeConsole::GamecubeConsole(uint8_t data_pin) : _io(data_pin) {}
 
 void GamecubeConsole::Init() { _io.Init(); }
 
-bool GamecubeConsole::Detect() { return _io.SniffFor(0x40, 250); }
-
 int GamecubeConsole::DetectActive(uint32_t budget_ms) {
     _io.BeginListen();  // pulled-up listen: floating candidate pins read HIGH
 

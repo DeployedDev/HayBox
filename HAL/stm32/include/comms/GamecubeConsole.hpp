@@ -31,7 +31,6 @@ class GamecubeConsole {
     explicit GamecubeConsole(uint8_t data_pin);
 
     void Init();
-    bool Detect();  // true if a GameCube poll (0x40) is seen on the line
 
     // Active detection for the data-pin scan; mirror of N64Console::DetectActive.
     // Answers identify (0x00/0xFF) and origin (0x41/0x42); returns 1 when a real

@@ -216,24 +216,6 @@ JB_RAMFUNC bool JoybusIO::WaitCommandEnd(uint8_t total_bits) {
     }
 }
 
-bool JoybusIO::SniffFor(uint8_t wanted, uint32_t budget_ms) {
-    uint32_t per_ms = SystemCoreClock / 1000UL;
-    uint32_t budget = per_ms * budget_ms;
-    uint32_t t0 = jb_dwt_now();
-    while ((jb_dwt_now() - t0) < budget) {
-        if (JB_READ()) continue;  // idle high; keep watching
-        noInterrupts();
-        uint8_t op = 0;
-        bool ok = ReadBytes(&op, 1);
-        interrupts();
-        if (ok && op == wanted) return true;
-        // Let the rest of this command drain so we re-sync on the next one.
-        uint32_t g = jb_dwt_now();
-        while (!JB_READ() && (jb_dwt_now() - g) < (_c3 * 8)) { /* drain */ }
-    }
-    return false;
-}
-
 void JoybusIO::BeginListen() {
     Init();                       // resolve _pn, timing constants, enable DWT
     pinMode(_pin, INPUT_PULLUP);  // listen only: idle/unconnected pins read HIGH,
