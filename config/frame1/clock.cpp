@@ -5,17 +5,14 @@
  *
  * STM32duino's CMSIS startup (SystemInit) reverts the clock tree to the HSI
  * reset state before main() runs, so the port must bring the PLL up itself - it
- * cannot simply inherit the bootloader's already-running clock the way the bare
- * libopencm3 proof-of-concept did (libopencm3's startup leaves RCC untouched;
- * CMSIS does not).
+ * cannot inherit the bootloader's already-running clock.
  *
  * This overrides the WEAK SystemClock_Config() supplied by the nucleo_f303ze
  * variant, which assumes an HSE *bypass* (an external clock fed from the
  * on-board ST-Link). The Frame1 instead has a real 8 MHz HSE *crystal*, so a
  * bypass config would never start the oscillator and would hang in the HAL
  * error handler. We configure the clock tree the Frame1 actually uses - the
- * same one its bootloader sets up and that we validated at the USB
- * proof-of-concept stage:
+ * same one its bootloader sets up:
  *
  *     HSE 8 MHz (crystal) -> PLL x9 -> 72 MHz  SYSCLK / HCLK
  *     USB = PLL / 1.5              -> 48 MHz

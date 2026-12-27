@@ -162,10 +162,10 @@ void setup() {
     );
     gpio_input.UpdateInputs(inputs);
 
-    /* DFU note: the Frame1's protected bootloader enters DFU when Up is held at
-     * power-on (a hardware check at 0x08000000). There is no documented software
-     * trigger, so there is no bootloader button-hold handled here - the user
-     * holds Up while plugging in to reflash. */
+    /* DFU note: the Frame1's own bootloader enters DFU when Up is held at
+     * power-on, before this firmware runs, so no bootloader button-hold is
+     * handled here. The Configurator can also reboot into ST's ROM bootloader
+     * (see HAL/stm32/src/reboot.cpp). */
 
     // Attempt to load config, or write default config to flash if failed to load config.
     if (!persistence.LoadConfig(config)) {

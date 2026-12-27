@@ -9,7 +9,7 @@
 #include <config.pb.h>
 
 /*
- * Frame1 console detection - same order and timing as the pico
+ * Frame1 console detection - same order as the pico
  * (HAL/pico/src/comms/console_detection.cpp):
  *
  *   1. wait 500 ms;
@@ -34,7 +34,10 @@
  *     backend.
  *   - GameCube/N64 are probed actively (DetectActive): we answer the identify
  *     command like a controller and treat the pin as live once the host polls
- *     us, which is what joybus-pio's Detect() does too.
+ *     us, which is what joybus-pio's Detect() does too. The probe windows are
+ *     shorter than the pico's: each probe runs for at most JOYBUS_PROBE_MS and
+ *     gives up after 8 ms with no traffic (the pico waits up to ~100 ms for
+ *     GameCube and ~1.2 s for N64).
  */
 
 #define JOYBUS_PROBE_MS 60  // active-probe window on the known data pin

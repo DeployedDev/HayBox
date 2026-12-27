@@ -41,8 +41,7 @@ int N64Console::DetectActive(uint32_t budget_ms) {
         saw_traffic = true;
         if (!driving) {
             // Real low-going traffic: this is a live line. Enable the open-drain
-            // driver so we can answer. The first answer may miss its turnaround
-            // window (pin-mode switch); the host re-probes and the next lands.
+            // driver so we can answer.
             _io.EnableDrive();
             driving = true;
         }
