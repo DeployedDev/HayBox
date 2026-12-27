@@ -45,12 +45,20 @@ Measured on the Heavy with a test build:
   Mod Y, Start, A, C-Down and C-Left do. `PC14` makes no difference. Once the
   line is driven high again, the buttons read correctly within 0.5 ms.
 - The optical switches do not bounce: in about 2,300 recorded presses and
-  releases, no button changed twice within 2 ms. The Light's mechanical
-  switches have not been recorded yet.
+  releases, no button changed twice within 2 ms.
 - Scanning the 20 buttons takes 15 us (it took 51 us before the scan read each
   GPIO port once), and the Melee game mode about 20 us. On GameCube both run
   in the roughly 70 us between the first byte of the console's poll and the
   reply.
+
+The same recording on a Light (bought used) shows its mechanical switches do
+bounce: about half of all presses and releases, usually for under 0.1 ms, and
+for less than 7 ms in 99% of cases. Replaying about 3,100 of them against the
+5 ms debounce, 1.5% would still let through a brief flicker: the button
+registers, drops out for about 5 ms, then registers again. Three switches
+(Down, Left and Y) accounted for most of those, and most buttons had none, so
+a Light that shows double inputs on a button most likely has a worn switch
+there. The switches sit in sockets and can be replaced.
 
 ## USB modes (hold while plugging in)
 
