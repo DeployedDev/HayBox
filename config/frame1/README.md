@@ -20,15 +20,15 @@ Both models have been tested on hardware with the same firmware build: USB mode
 ### Board differences
 
 From photos of one of each, a Heavy marked `FRAME1-HEAVY-V2` and a Light marked
-`FRAME1 LIGHT v2`. This was read from the visible copper and part markings, not
-measured:
+`FRAME1 LIGHT v2`. The table was read from the visible copper and part
+markings; the notes below it were measured on the Heavy:
 
 | | Heavy | Light |
 |---|---|---|
 | Switches | 20 optical: an infrared LED (`IR1`-`IR20`) facing a light sensor (`PT1`-`PT20`) | 20 mechanical, in sockets |
 | Extra power supply (`U5`, coil `L1`) | Fitted, apparently for the optical switches | Not fitted |
-| `PC7`, `PC8` | Run to `U5` | No visible connection |
-| `PC14` | Runs to transistor `Q3` | Same |
+| `PC7`, `PC8` | Switch supply enables, half the switches each | No visible connection |
+| `PC14` | Runs to transistor `Q3`; not needed by the switches | Same |
 | USB-C socket | On a daughterboard, by ribbon cable (`J3`) | On the main board (`J2`) |
 | Main chip, 8 MHz crystal, 24C64 memory chip, `J6`, `J7`, programming port | Fitted (`J7` is empty holes) | Same |
 
@@ -37,6 +37,20 @@ and one build handles both. The power-up lines are driven on the Light too, as
 the vendor bootloader does. The debounce adds no delay to a press on either
 model: a change is reported at once, and only further changes in the next 5 ms
 are ignored.
+
+Measured on the Heavy with a test build:
+
+- With `PC7` low or not driven, R, Y, LS, MS, B, X, Z, Up, C-Up and C-Right
+  read as pressed. With `PC8` low or not driven, L, Left, Down, Right, Mod X,
+  Mod Y, Start, A, C-Down and C-Left do. `PC14` makes no difference. Once the
+  line is driven high again, the buttons read correctly within 0.5 ms.
+- The optical switches do not bounce: in about 2,300 recorded presses and
+  releases, no button changed twice within 2 ms. The Light's mechanical
+  switches have not been recorded yet.
+- Scanning the 20 buttons takes 15 us (it took 51 us before the scan read each
+  GPIO port once), and the Melee game mode about 20 us. On GameCube both run
+  in the roughly 70 us between the first byte of the console's poll and the
+  reply.
 
 ## USB modes (hold while plugging in)
 
@@ -428,10 +442,10 @@ the app some other way (a different bootloader, a debugger):
 
 - **PC7, PC8 and PC14 driven high, PC10 driven low**, and left that way. On the
   Heavy, without this every button reads as pressed (observed with PC7/PC8/PC14
-  not driven). PC7 and PC8 are the likely cause: they run to the Heavy's extra
-  power supply (see "Board differences"), while PC14 runs to transistor `Q3`,
-  which appears to switch a contact of the unused `J6` connector. They were not
-  tested one at a time. This
+  not driven). PC7 and PC8 are the cause: each enables the supply for half of
+  the Heavy's optical switches (measured one line at a time, see "Board
+  differences"). PC14 runs to transistor `Q3`, which appears to switch a contact
+  of the unused `J6` connector, and is not needed by the switches. This
   firmware drives the same four lines itself at start-up (`config.cpp`,
   `frame1_board_power_up()`), so it also works when started some other way.
 - PE9 (Up) and PB12/PB13 (Heavy/Light straps) as inputs with pull-ups. After
