@@ -5,7 +5,7 @@
 #include <config.pb.h>
 
 /*
- * Default config for the Frame1 (STM32F303VE) port.
+ * Default config for the Frame1 (STM32F303VET6) port.
  *
  * The game modes, SOCD pairs, keyboard mode and melee/project-m options are
  * identical to the reference (pico) defaults so the full modes/SOCD pipeline is

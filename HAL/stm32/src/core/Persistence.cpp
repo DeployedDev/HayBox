@@ -26,7 +26,7 @@
 #include <string.h>
 
 /*
- * Flash-backed config persistence for the Frame1 (STM32F303VE).
+ * Flash-backed config persistence for the Frame1 (STM32F303VET6).
  *
  * The pico keeps config.bin on a LittleFS partition. STM32duino has no
  * filesystem on internal flash, so this stores the identical layout - an

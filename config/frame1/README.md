@@ -1,4 +1,4 @@
-# Frame1 Heavy and Light (STM32F303VE)
+# Frame1 Heavy and Light (STM32F303VET6)
 
 HayBox port for the Frame1 leverless controller. One firmware build runs on both
 the Heavy and the Light, as with Frame1's own firmware. It aims for parity with

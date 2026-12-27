@@ -1,7 +1,7 @@
 #include <Arduino.h>
 
 /*
- * Clock configuration for the Frame1 (STM32F303VE).
+ * Clock configuration for the Frame1 (STM32F303VET6).
  *
  * STM32duino's CMSIS startup (SystemInit) reverts the clock tree to the HSI
  * reset state before main() runs, so the port must bring the PLL up itself - it

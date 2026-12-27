@@ -1,5 +1,5 @@
 /*
- * TinyUSB device configuration for the Frame1 (STM32F303VE) port.
+ * TinyUSB device configuration for the Frame1 (STM32F303VET6) port.
  *
  * The F303xE USB peripheral is the "v2" full-speed device core with a linear
  * (x1) packet memory. TinyUSB's dcd_stm32_fsdev driver handles it; STM32duino
