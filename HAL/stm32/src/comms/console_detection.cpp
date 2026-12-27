@@ -9,7 +9,7 @@
 #include <config.pb.h>
 
 /*
- * Frame1 console detection - same order as the pico
+ * Frame1 console detection - same order and timing as the pico
  * (HAL/pico/src/comms/console_detection.cpp):
  *
  *   1. wait 500 ms;
@@ -27,20 +27,24 @@
  *   - The pico core services USB in the background; STM32duino + TinyUSB does
  *     not, so the 500 ms wait pumps the TinyUSB device task.
  *   - The pico reads the USB peripheral's "connected" status bit. Here we use
- *     TinyUSBDevice.mounted() (the host has configured us), which can never be
- *     true without a real host - so it can't misfire when powered from the
- *     console cable. If a PC is slow to finish enumerating, we fall through to
- *     the console probes, find nothing, and still land on the default USB
- *     backend.
+ *     tud_connected() (a host has started talking to us) or
+ *     TinyUSBDevice.mounted() (it has configured us). Neither can be true
+ *     without a real host, so this can't misfire when powered from the console
+ *     cable. If a PC has not even started by then, we fall through to the
+ *     console probes, find nothing (after about 1.3 s, with USB not serviced
+ *     meanwhile), and still land on the default USB backend.
  *   - GameCube/N64 are probed actively (DetectActive): we answer the identify
  *     command like a controller and treat the pin as live once the host polls
- *     us, which is what joybus-pio's Detect() does too. The probe windows are
- *     shorter than the pico's: each probe runs for at most JOYBUS_PROBE_MS and
- *     gives up after 8 ms with no traffic (the pico waits up to ~100 ms for
- *     GameCube and ~1.2 s for N64).
+ *     us, which is what joybus-pio's Detect() does too, with joybus-pio's
+ *     attempt counts and timeouts (below).
  */
 
-#define JOYBUS_PROBE_MS 60  // active-probe window on the known data pin
+// joybus-pio's Detect() limits: GameCube makes 10 attempts of 10 ms, N64 makes
+// 60 attempts of 20 ms.
+#define GC_DETECT_ATTEMPTS 10
+#define GC_DETECT_TIMEOUT_MS 10
+#define N64_DETECT_ATTEMPTS 60
+#define N64_DETECT_TIMEOUT_MS 20
 
 CommunicationBackendId detect_console(const Pinout &pinout) {
     // Wait 500 ms, as the pico does, servicing USB so a connected host can
@@ -50,15 +54,17 @@ CommunicationBackendId detect_console(const Pinout &pinout) {
         TinyUSB_Device_Task();
         delay(1);
     }
-    const bool usb_connected = TinyUSBDevice.mounted();
+    const bool usb_connected = tud_connected() || TinyUSBDevice.mounted();
 
     CommunicationBackendId result = COMMS_BACKEND_UNSPECIFIED;
 
     if (usb_connected) {
         result = COMMS_BACKEND_XINPUT;
-    } else if (GamecubeConsole(pinout.joybus_data).DetectActive(JOYBUS_PROBE_MS) == 1) {
+    } else if (GamecubeConsole(pinout.joybus_data)
+                   .DetectActive(GC_DETECT_ATTEMPTS, GC_DETECT_TIMEOUT_MS) == 1) {
         result = COMMS_BACKEND_GAMECUBE;
-    } else if (N64Console(pinout.joybus_data).DetectActive(JOYBUS_PROBE_MS) == 1) {
+    } else if (N64Console(pinout.joybus_data)
+                   .DetectActive(N64_DETECT_ATTEMPTS, N64_DETECT_TIMEOUT_MS) == 1) {
         result = COMMS_BACKEND_N64;
     }
 

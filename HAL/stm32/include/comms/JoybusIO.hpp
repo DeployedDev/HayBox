@@ -43,6 +43,11 @@ class JoybusIO {
     // start itself. Returns 1 = read OK, 0 = no command arrived (line idle),
     // -1 = framing error part-way through (call WaitLineIdle() to resync).
     int ReadBytesEx(uint8_t *data, uint8_t len, uint32_t first_edge_timeout);
+    // For detection: listen up to `timeout_ms` for a command's first byte,
+    // opening a brief IRQ window every ListenChunk() so millis() keeps running.
+    // Returns true with IRQs left MASKED and the byte in `cmd`; false, with
+    // IRQs enabled, on a timeout or a framing error (after resyncing).
+    bool WaitForCommand(uint8_t *cmd, uint32_t timeout_ms);
     // Wait until the line has been high longer than any high phase inside a
     // command (i.e. the current command has finished). Bounded; used to resync.
     void WaitLineIdle();
