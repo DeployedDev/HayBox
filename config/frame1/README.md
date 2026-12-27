@@ -101,6 +101,52 @@ registers, drops out for about 5 ms, then registers again. Three switches
 a Light that shows double inputs on a button most likely has a worn switch
 there. The switches sit in sockets and can be replaced.
 
+### Measured on both boards with a diagnostic build
+
+A test build (not in this repository) was run on one Heavy and one Light, on
+USB only. It tested each chip pin with the chip's weak internal pull-up and
+pull-down, read the memory chip without writing to it, and drove six control
+pins low and high one at a time while the PC logged whether the controller
+stayed on USB.
+
+| | Heavy | Light |
+|---|---|---|
+| Chip ID, flash size, option bytes | `0x10036446`, 512 KB, no read or write protection | Same |
+| Vendor bootloader | Identical on both (same checksum) | |
+| Straps `PB12`, `PB13` | Both held low by the board | Not connected; the chip's pull-ups read them high |
+| Button lines, not pressed | Held low by the board | Not connected; the chip's pull-ups read them high |
+| `PC7` / `PC8` low | 10 buttons each read as pressed | No button changes |
+| Buttons valid after `PC7` / `PC8` go high | 0.33 to 0.48 ms | Not applicable |
+| `PC10` high, `PC9` high or `PC11` low | Controller leaves USB, and returns when the pin is released | Same |
+| `PC14` low or high | No effect on USB or on any button | Same |
+| `PB7`, `PB8`, `PB9` | Held high by the board | Same |
+| Memory chip | Answers at I2C address `0x57` on `PB8`/`PB9`, 8 KB | Same |
+| 8 MHz crystal against the PC's USB frames | 71,999 cycles per ms (72,000 nominal) | Same |
+| Supply, from the chip's internal reference | 3.26 V | 3.28 V |
+
+Notes:
+
+- `PC9`, `PC10` and `PC11` behaved the same on both boards. As the board leaves
+  them, `PC9` and `PC10` are low and `PC11` is high, and USB works. This agrees
+  with
+  [bennynaftali's hardware notes](https://github.com/bennynaftali/HayBox/blob/frame1-light/config/frame1/docs/hardware.md),
+  which describe `PC9`/`PC11` as selecting between USB and the console line.
+  The console side has not been tested here, so what each pin does to the
+  console line, and the exact role of `PC10`, are still unknown.
+- The Light relies on the chip's internal pull-ups for its buttons and its two
+  strap pins. The firmware turns them on, as the vendor bootloader does for the
+  straps.
+- No protection is set on the bootloader area, on either board. That is why it
+  can be erased (see
+  [Never write outside the app area through the hold-Up bootloader](#never-write-outside-the-app-area-through-the-hold-up-bootloader)).
+- Only about the first 290 bytes of the memory chip are in use. They hold
+  eight 32-byte records that look like the stock firmware's button-remap
+  profiles. On the Light each record starts with a four-letter name (`MELE`,
+  `PPLS`, `ULTI`, `BROK`, `XINP`, `KEYB`, `KSOC`, `ROA2`); on the Heavy the
+  names are blank except `KSOC`. `PB7` is the chip's write-protect pin
+  according to the same notes, and the board holds it high.
+- No two unused pins are connected to each other.
+
 ## USB modes (hold while plugging in)
 
 | Hold at plug-in | Mode | Enumerates as |
@@ -431,7 +477,9 @@ STM32F303xE):
 
 The board also has a separate 8 KB I2C EEPROM (U2, 24C64). According to
 [bennynaftali's hardware notes](https://github.com/bennynaftali/HayBox/blob/frame1-light/config/frame1/docs/hardware.md)
-the stock firmware keeps its profiles there; that has not been checked here.
+the stock firmware keeps its profiles there, and what was read from it on both
+boards fits that (see
+[Measured on both boards with a diagnostic build](#measured-on-both-boards-with-a-diagnostic-build)).
 HayBox does not use it.
 
 ### The two bootloaders
