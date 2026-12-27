@@ -39,11 +39,12 @@
  * config.options (roughly 14 KB); a real config is far smaller. The region:
  *   - is excluded from the linker by boards/frame1.json, which shrinks
  *     upload.maximum_size by the same 16 KB, so code can never land here;
- *   - sits above anything dfu-util writes when flashing firmware.bin at
- *     0x08020000. Flashing through the Frame1's hold-Up bootloader erases it
- *     all the same (see config/frame1/README.md), so a saved config does not
- *     survive an update done that way;
  *   - is far above the Frame1 bootloader (0x08000000-0x0801FFFF).
+ *
+ * A firmware update never writes here, but the Frame1's hold-Up bootloader
+ * erases the region anyway when it flashes the app, so a saved config is lost
+ * on an update done that way. The ST ROM bootloader erases page by page and
+ * leaves it alone (both checked on a Heavy; see config/frame1/README.md).
  *
  * Saving streams the encoded protobuf straight into flash one 32-bit word at a
  * time (no RAM copy), computing the CRC on the way, and programs the header

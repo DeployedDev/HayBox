@@ -259,8 +259,7 @@ responds until you pick one with its combo (e.g. Mod X + Start + L for Melee),
 which is needed again after each plug-in until the saved settings are reset to
 the new defaults.
 
-Saved settings
-are stored in a 16 KB region reserved at the top of flash
+Saved settings are stored in a 16 KB region reserved at the top of flash
 (`0x0807C000`-`0x0807FFFF`). On first boot (or if the stored config fails its
 CRC check) the firmware writes the defaults there.
 
@@ -365,7 +364,9 @@ works in Dolphin through its native XInput backend with no extra mapping.
 ## Bootloader, flash layout and recovery
 
 Found the hard way on a Heavy, then confirmed by reading the vendor bootloader
-out of a Light. None of this matters for normal firmware updates.
+out of a Light. For a normal firmware update, only two things here matter:
+write the firmware at `0x08020000` and nowhere else, and expect the hold-Up
+bootloader to erase your saved config.
 
 ### Memory map
 
