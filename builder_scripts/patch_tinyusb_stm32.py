@@ -1,8 +1,10 @@
 """Pre-build patches for the Frame1 (STM32F303) TinyUSB stack.
 
-Both patches touch libraries under .pio/libdeps (outside the repo, not editable
-in place), so they are applied here before the libraries are compiled. Both
-run every build and are no-ops once already applied.
+The patches touch libraries under .pio/libdeps (outside the repo, not editable
+in place), so they are applied here before the libraries are compiled. They
+run every build and are no-ops once already applied. If a library does not
+look as expected, the build stops here instead of producing firmware with a
+half-patched USB stack.
 
 1. Install the F303 (fsdev) TinyUSB port. Adafruit_TinyUSB_Arduino's stock
    STM32 port (src/arduino/ports/stm32/Adafruit_TinyUSB_stm32.cpp) only
@@ -16,9 +18,11 @@ run every build and are no-ops once already applied.
    where that was the signature; the standalone Adafruit TinyUSB library we
    use on STM32 bundles TinyUSB 0.20, which added a trailing `bool is_isr`.
    All three calls run from task context (tud_task), so `false` is appended.
-   It also allocates its own interface and endpoint numbers, which Adafruit
-   TinyUSB 3.x requires (see shim 3 below). Keeping the pin identical to the
-   pico and shimming here is preferred over forking the library.
+   Keeping the pin identical to the pico and shimming here is preferred over
+   forking the library.
+
+3. Make Adafruit_TinyUSB_XInput allocate its own interface and endpoint
+   numbers, which Adafruit TinyUSB 3.x requires (see the third shim below).
 """
 
 Import("env")  # noqa: F821
@@ -45,11 +49,13 @@ target = os.path.join(
 )
 
 if not os.path.isfile(replacement):
-    print("patch_tinyusb_stm32: replacement not found: %s" % replacement)
+    print("patch_tinyusb_stm32: ERROR - replacement not found: %s" % replacement)
+    env.Exit(1)  # noqa: F821
 elif not os.path.isfile(target):
-    # Library not installed yet (e.g. a from-scratch build). It will be present
-    # on the next build once PlatformIO has fetched the dependency.
-    print("patch_tinyusb_stm32: target not present yet: %s" % target)
+    # PlatformIO installs the libraries before this script runs, so a missing
+    # file means the library's layout has changed.
+    print("patch_tinyusb_stm32: ERROR - file to replace not found: %s" % target)
+    env.Exit(1)  # noqa: F821
 else:
     with open(replacement, "rb") as f:
         new_contents = f.read()
@@ -118,23 +124,26 @@ XINPUT_SHIMS = (
 )
 
 if not os.path.isfile(xinput_src):
-    print("patch_tinyusb_stm32: XInput lib not present yet: %s" % xinput_src)
+    print("patch_tinyusb_stm32: ERROR - XInput lib not found: %s" % xinput_src)
+    env.Exit(1)  # noqa: F821
 else:
     with open(xinput_src, "r", encoding="utf-8") as f:
         src = f.read()
     patched = src
     for old, new in XINPUT_SHIMS:
         patched = patched.replace(old, new)
-    if patched != src:
+    if not all(new in patched for _, new in XINPUT_SHIMS):
+        # A shim found neither its original text nor its patched form: the
+        # library pin has changed and the shims need revisiting. Nothing is
+        # written, so the library is left as it was.
+        print(
+            "patch_tinyusb_stm32: ERROR - XInput source did not match the "
+            "expected text; shims not applied (library pin changed?)"
+        )
+        env.Exit(1)  # noqa: F821
+    elif patched != src:
         with open(xinput_src, "w", encoding="utf-8") as f:
             f.write(patched)
         print("patch_tinyusb_stm32: shimmed XInput lib for Adafruit TinyUSB 3.x")
-    elif all(new in src for _, new in XINPUT_SHIMS):
-        print("patch_tinyusb_stm32: XInput shims already in place")
     else:
-        # Neither the known 4-arg shapes nor the shimmed forms were found: the
-        # library pin has changed and this shim needs revisiting.
-        print(
-            "patch_tinyusb_stm32: WARNING - XInput source did not match expected "
-            "call shapes; shim not applied (library pin changed?)"
-        )
+        print("patch_tinyusb_stm32: XInput shims already in place")

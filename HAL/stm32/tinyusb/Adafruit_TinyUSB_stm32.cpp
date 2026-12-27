@@ -8,8 +8,7 @@
  * simpler USB FS *device* controller instead - TinyUSB's dcd_stm32_fsdev driver,
  * selected by CFG_TUSB_MCU == OPT_MCU_STM32F3 - on PA11/PA12 (AF14), with the
  * CAN-shared USB_LP interrupt and an on-chip DP pull-up (BCDR.DPPU, enabled by
- * the fsdev driver from dcd_init()). This is the same peripheral we validated at
- * the libopencm3 proof-of-concept stage, and mirrors TinyUSB's own F3 BSP.
+ * the fsdev driver from dcd_init()). This mirrors TinyUSB's own F3 BSP.
  *
  * It is copied over the installed library file at build time by
  * builder_scripts/patch_tinyusb_stm32.py (the Adafruit library lives outside the
@@ -76,9 +75,9 @@ void TinyUSB_Port_InitDevice(uint8_t rhport) {
 }
 
 void TinyUSB_Port_EnterDFU(void) {
-  // The Frame1's DFU bootloader is entered by holding Up at power-on (a check in
-  // its protected bootloader at 0x08000000); there is no documented software
-  // trigger, so we just reset and the user holds Up to drop into DFU.
+  // Called when a host opens the serial port at 1200 baud. This only resets the
+  // controller. The Configurator's "reboot to bootloader" goes through
+  // reboot_bootloader() (HAL/stm32/src/reboot.cpp) instead.
   NVIC_SystemReset();
 }
 

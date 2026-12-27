@@ -115,9 +115,9 @@ const Config default_config = {
     // default index resolves to XInput): nothing held = XInput, hold Z =
     // DInput, hold X = Nintendo Switch (defaulting to Ultimate, mode config 3),
     // hold Start = Configurator. GameCube/N64 are auto-detected on the Joybus
-    // line and NES/SNES on the nes_* lines (see console_detection). This now
-    // matches the pico backend set. One addition: hold C-Left = N64, skipping
-    // detection (see the N64 entry below).
+    // line and NES/SNES on the nes_* lines (see console_detection). One
+    // addition to the pico's set: hold C-Left = N64, skipping detection (see
+    // the N64 entry below).
     .communication_backend_configs_count = 8,
     .communication_backend_configs = {
         CommunicationBackendConfig {
