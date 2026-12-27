@@ -260,6 +260,37 @@ Only one adapter was tried, and not yet with an original GameCube controller.
 The same tests give the reply timing some measured margin on that adapter: it
 accepted every variation above, and rejected a 5 us bit cell.
 
+### What two adapters send, and the supply voltage on a console cable
+
+Recorded on a Heavy with a test build (not in this repository). For one
+second it only listened on `PD3`; for the next five it answered as a controller
+with nothing pressed and logged every command.
+
+| | Official GameCube adapter (WUP-028) | Raphnet N64-to-USB adapter |
+|---|---|---|
+| With no controller answering | Probe (`00`) every 0.96 ms | Probe (`00`) every 5.0 ms |
+| Once answered | Probe once, origin (`41`) once, then polls | Probe and poll alternate, 2.75 ms apart |
+| Poll command | `40 03 00` | `01` |
+| Poll to poll | 1.198 ms (1.178 to 1.219), about 835 a second | 5.05 ms, about 198 a second |
+| Bit period | 5.0 us | 5.3 us |
+| Low time of a 1 / of a 0 | 1.24 us / 3.5 us | 1.24 us / 3.8 us |
+| Commands read / framing errors | 4,170 / 0 | 1,978 / 0 |
+| Chip supply while connected | 2.73 V | 2.61 V |
+
+- Both adapters use a longer bit than the 4 us a controller replies with. The
+  transport measures the host's bit period from each command, and does not
+  assume it.
+- The Raphnet adapter sends a probe before every poll. N64 detection restarts
+  its count on each probe, as the pico's does, which suits that.
+- The chip measured its own supply, from its internal reference, as 3.26 V on
+  USB and 2.6 to 2.7 V on the two adapters. This Heavy's console 3.3 V line
+  measured 3.1 V on the official adapter (see
+  [J7 solder header](#j7-solder-header)), so the chip sits about 0.4 V below
+  it. That would fit a diode between that line and the chip's supply, but the
+  path was not traced. Both values are inside the chip's 2.0 to 3.6 V range.
+- One Heavy, one of each adapter and one cable. Consoles may poll at other
+  rates. How soon the reply starts after a command was not measured.
+
 ### J7 solder header
 
 The main board has an unpopulated six-hole header, `J7`, next to the ribbon
