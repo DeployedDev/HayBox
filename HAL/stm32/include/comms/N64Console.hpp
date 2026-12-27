@@ -28,7 +28,6 @@ class N64Console {
     explicit N64Console(uint8_t data_pin);
 
     void Init();
-    bool Detect();  // true if an N64 poll (0x01) is seen on the line
 
     // Active detection for the data-pin scan. Behaves as a controller on the
     // pin: answers the identify (0x00/0xFF) so a host that only polls after a

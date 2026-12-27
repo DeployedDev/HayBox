@@ -62,11 +62,6 @@ class JoybusIO {
     // ~1 us low + release, closing a response.
     void SendStopBit();
 
-    // Detection helper: within `budget_ms`, watch the line for a command whose
-    // opcode equals `wanted` (e.g. 0x40 for a GameCube poll, 0x01 for N64) and
-    // return true if seen. Masks IRQs only for each short command read.
-    bool SniffFor(uint8_t wanted, uint32_t budget_ms);
-
     // Active-detection pin control. BeginListen() sets up timing and configures
     // the pin as a pulled-up input: an idle or unconnected pin reads a stable
     // HIGH (so a floating candidate pin is not mistaken for bus traffic) while

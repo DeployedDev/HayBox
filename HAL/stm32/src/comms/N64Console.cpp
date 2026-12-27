@@ -14,8 +14,6 @@ N64Console::N64Console(uint8_t data_pin) : _io(data_pin) {}
 
 void N64Console::Init() { _io.Init(); }
 
-bool N64Console::Detect() { return _io.SniffFor(0x01, 250); }
-
 int N64Console::DetectActive(uint32_t budget_ms) {
     _io.BeginListen();  // pulled-up listen: floating candidate pins read HIGH
 
