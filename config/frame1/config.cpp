@@ -177,8 +177,11 @@ void setup() {
 
     setup_mode_activation_bindings(config.game_mode_configs, config.game_mode_configs_count);
 
-    // The backends have registered their USB (HID) interface now, so re-present to
-    // the host to force a clean enumeration of the full descriptor set.
+    // The backends have registered their USB (HID) interface now. This asks the
+    // stack to re-present to the host, but on this board it has no effect: the
+    // D+ pull-up is not under firmware control (see Adafruit_TinyUSB_stm32.cpp).
+    // The host still gets the full descriptor set, because none of its requests
+    // are answered before the backends have registered.
     TinyUSBDevice.detach();
     delay(10);
     TinyUSBDevice.attach();
