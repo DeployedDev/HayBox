@@ -119,6 +119,12 @@ identical to the tree's RP2040 defaults.
 Nintendo Switch mode connects directly over USB (dock or USB-C) as a wired
 controller, starting in the Ultimate profile.
 
+Holding **X** also works through a GameCube controller adapter: if a GameCube
+host answers instead of a USB host, the board runs the GameCube backend and
+starts in the Switch backend's default profile (Ultimate), instead of the Melee
+profile it starts in with nothing held. This is a Frame1 addition; the tree's
+RP2040 boards do not respond at all in that case.
+
 ## Console support (wired)
 
 Plugged into a console instead of a PC, the board detects the console the same
