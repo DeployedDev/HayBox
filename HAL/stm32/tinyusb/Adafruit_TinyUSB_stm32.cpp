@@ -7,8 +7,12 @@
  * OTG_FS_IRQn, and a hard #include of stm32f4xx_hal.h). The STM32F303 has the
  * simpler USB FS *device* controller instead - TinyUSB's dcd_stm32_fsdev driver,
  * selected by CFG_TUSB_MCU == OPT_MCU_STM32F3 - on PA11/PA12 (AF14), with the
- * CAN-shared USB_LP interrupt and an on-chip DP pull-up (BCDR.DPPU, enabled by
- * the fsdev driver from dcd_init()). This mirrors TinyUSB's own F3 BSP.
+ * CAN-shared USB_LP interrupt. This mirrors TinyUSB's own F3 BSP.
+ *
+ * Nothing here controls the D+ pull-up. ST's header for this chip defines no
+ * pull-up bit, so the fsdev driver's connect and disconnect are empty in this
+ * build, and the board holds D+ up by itself: on a Heavy and a Light, USB
+ * stayed connected with PC14 low and the chip's BCDR pull-up bit clear.
  *
  * It is copied over the installed library file at build time by
  * builder_scripts/patch_tinyusb_stm32.py (the Adafruit library lives outside the
@@ -64,9 +68,8 @@ void TinyUSB_Port_InitDevice(uint8_t rhport) {
   NVIC_SetPriority(USB_LP_CAN_RX0_IRQn, 0);
   NVIC_EnableIRQ(USB_LP_CAN_RX0_IRQn);
 
-  // Initialize the TinyUSB device stack. The fsdev driver enables the on-chip
-  // D+ pull-up (BCDR.DPPU) from dcd_init(), so no external pull-up control is
-  // needed.
+  // Initialize the TinyUSB device stack. The board holds D+ up by itself, so
+  // there is no pull-up to switch on (see the top of this file).
   const tusb_rhport_init_t rh_init = {
       .role = TUSB_ROLE_DEVICE,
       .speed = TUSB_SPEED_FULL,
