@@ -146,8 +146,14 @@ daughterboard's holes 3 and 4 are the USB data lines and are not on J7.
 This was measured with a multimeter on a Frame1 Heavy (board marked
 `FRAME1-HEAVY-V2`): continuity between the two headers and to ground, 5 V on
 hole 6 over USB, and on a GameCube adapter 3.1 V on hole 5 against a lower,
-pulsing level on hole 4. Soldering a cable to J7 has not been tried. The Light
-has a `J7` with the same hole numbering, but its signals have not been measured.
+pulsing level on hole 4. Soldering a cable to J7 has not been tried.
+
+The Light (board marked `FRAME1 LIGHT v2`) has a `J7` with the same hole
+numbering and, measured the same way, the same signals: holes 1 to 3 at under
+1 Ω to ground, 1 kΩ between holes 4 and 5, 5.1 V on hole 6 over USB, and on a
+GameCube adapter 3.3 V on hole 5, 3.2 V on hole 4 and 4.9 V on hole 6. Its
+USB-C socket is on the main board, so there is no daughterboard header to
+compare with.
 
 | Console | Status |
 |---|---|
