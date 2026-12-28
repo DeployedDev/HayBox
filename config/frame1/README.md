@@ -104,12 +104,10 @@ Notes:
 - No protection is set on the bootloader area, on either board. That is why it
   can be erased (see
   [Never write outside the app area through the hold-Up bootloader](#never-write-outside-the-app-area-through-the-hold-up-bootloader)).
-- Only about the first 290 bytes of the memory chip are in use. They hold
-  eight 32-byte records that look like the stock firmware's button-remap
-  profiles. On the Light each record starts with a four-letter name (`MELE`,
-  `PPLS`, `ULTI`, `BROK`, `XINP`, `KEYB`, `KSOC`, `ROA2`); on the Heavy the
-  names are blank except `KSOC`. `PB7` is the chip's write-protect pin
-  according to the same notes, and the board holds it high.
+- Only about the first 290 bytes of the memory chip are in use. They hold the
+  stock firmware's eight profile records (see
+  [Stock firmware profiles on the memory chip](#stock-firmware-profiles-on-the-memory-chip)).
+  `PB7` is the chip's write-protect pin, and the board holds it high.
 - No two unused pins are connected to each other.
 
 ## USB modes (hold while plugging in)
@@ -460,10 +458,65 @@ STM32F303xE):
 
 The board also has a separate 8 KB I2C EEPROM (U2, 24C64). According to
 [bennynaftali's hardware notes](https://github.com/bennynaftali/HayBox/blob/frame1-light/config/frame1/docs/hardware.md)
-the stock firmware keeps its profiles there, and what was read from it on both
-boards fits that (see
-[Measured on both boards with a diagnostic build](#measured-on-both-boards-with-a-diagnostic-build)).
-HayBox does not use it.
+the stock firmware keeps its profiles there. That was confirmed here, and the
+format is described below. HayBox does not use the chip.
+
+### Stock firmware profiles on the memory chip
+
+For reference only: HayBox neither reads nor writes this chip. Worked out for
+stock firmware 2.3.1 from the chip's contents on a Heavy and a Light, the
+firmware itself and the names in Frame1's web Remapper, then checked by
+changing three settings in the Remapper and reading the chip again; each
+change appeared where this describes.
+
+The chip answers at I2C address `0x57` on `PB8` (SCL) and `PB9` (SDA). Records
+are 32 bytes, and record N is at address N x 32. To write, the stock firmware
+pulls `PB7` (write-protect) low, writes, waits 5 ms and releases it.
+
+| Record | Address | Tag | Remapper name |
+|---|---|---|---|
+| 1 | `0x020` | `MELE` | Melee |
+| 2 | `0x040` | `PPLS` | PM |
+| 3 | `0x060` | `ULTI` | Ult |
+| 4 | `0x080` | `BROK` | Brook |
+| 5 | `0x0A0` | `KEYB` | Keyboard |
+| 6 | `0x0C0` | `XINP` | FGC |
+| 7 | `0x0E0` | `KSOC` | Keyboard SOCD |
+| 8 | `0x100` | `ROA2` | Rivals 2 |
+
+Record 0 is unused. The firmware also has routines for record 20 and for
+"script" pages from record 21 up; both were blank on both boards and were not
+worked out.
+
+A profile is 30 bytes:
+
+| Bytes | Meaning |
+|---|---|
+| 0-3 | Tag, four ASCII letters |
+| 4-7 | SOCD: left stick left/right, left stick up/down, C-stick left/right, C-stick up/down |
+| 8-27 | One byte per physical button: what that button does |
+| 28-29 | Zero |
+
+- SOCD values: 0 = 2ip no reac, 1 = 2ip with reac, 2 = Neutral, 3 = Up
+  overrides down.
+- Button order: L, Left, Down, Right, Mod X, Mod Y, Start, C-Left, C-Down,
+  C-Up, A, C-Right, R, B, Y, X, LS, Z, MS, Up. This is not the order of this
+  firmware's pin table.
+- In the Melee, PM, Ult and Rivals 2 profiles a button's value is the function
+  of the button at that position plus 1 (1 = L ... 20 = Up), 0 for nothing,
+  and 21 to 24 for D-pad Up, Left, Right and Down. The default Melee table is
+  therefore 1 to 20 in order.
+- The Keyboard profile holds USB keyboard usage codes. FGC and Brook have their
+  own numbering.
+- The `KSOC` record is 12 bytes: the tag, then eight bytes naming the buttons
+  that count as left, right, down, up and the four C directions for keyboard
+  SOCD (position plus 1, or 0).
+- The firmware always transfers 32 bytes, so the last two bytes of each
+  30-byte record (and the last 20 of `KSOC`) are a copy of whatever follows it
+  in the firmware's memory, the start of another profile. They mean nothing.
+- On start-up the firmware checks the SOCD bytes and rewrites its built-in
+  defaults if one is not allowed for that profile.
+
 
 ### The two bootloaders
 
