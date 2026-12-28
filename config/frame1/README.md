@@ -466,8 +466,9 @@ format is described below. HayBox does not use the chip.
 For reference only: HayBox neither reads nor writes this chip. Worked out for
 stock firmware 2.3.1 from the chip's contents on a Heavy and a Light, the
 firmware itself and the names in Frame1's web Remapper, then checked by
-changing three settings in the Remapper and reading the chip again; each
-change appeared where this describes.
+changing three settings in the Remapper (a Melee button, an Ult SOCD setting
+and a Keyboard key) and reading the chip again; each change appeared where
+this describes.
 
 The chip answers at I2C address `0x57` on `PB8` (SCL) and `PB9` (SDA). Records
 are 32 bytes, and record N is at address N x 32. To write, the stock firmware
@@ -481,7 +482,7 @@ pulls `PB7` (write-protect) low, writes, waits 5 ms and releases it.
 | 4 | `0x080` | `BROK` | Brook |
 | 5 | `0x0A0` | `KEYB` | Keyboard |
 | 6 | `0x0C0` | `XINP` | FGC |
-| 7 | `0x0E0` | `KSOC` | Keyboard SOCD |
+| 7 | `0x0E0` | `KSOC` | - (the Remapper has no tab for it) |
 | 8 | `0x100` | `ROA2` | Rivals 2 |
 
 Record 0 is unused. The firmware also has routines for record 20 and for
@@ -508,9 +509,12 @@ A profile is 30 bytes:
   therefore 1 to 20 in order.
 - The Keyboard profile holds USB keyboard usage codes. FGC and Brook have their
   own numbering.
-- The `KSOC` record is 12 bytes: the tag, then eight bytes naming the buttons
-  that count as left, right, down, up and the four C directions for keyboard
-  SOCD (position plus 1, or 0).
+- The `KSOC` record is 12 bytes: the tag, then eight bytes. The Remapper reads
+  and saves it with the profiles but shows no tab for it; its script calls it
+  `keyboardSOCD` and treats the eight bytes as the buttons that count as left,
+  right, down, up and the four C directions (position plus 1, or 0). All eight
+  were zero on both boards, so this layout comes from the script only and was
+  not confirmed by test.
 - The firmware always transfers 32 bytes, so the last two bytes of each
   30-byte record (and the last 20 of `KSOC`) are a copy of whatever follows it
   in the firmware's memory, the start of another profile. They mean nothing.
