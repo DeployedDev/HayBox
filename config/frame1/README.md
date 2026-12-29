@@ -97,7 +97,9 @@ Notes:
   describe `PC9`/`PC11` as selecting between USB and the console line; here
   they did not affect the console line. Why the stock firmware switches USB
   off is not known. This was measured on the official adapter with one cable,
-  not on a console. The firmware leaves these pins as the board sets them.
+  not on a console. The firmware leaves `PC9` and `PC11` as the board sets
+  them, and drives `PC10` low, the level it already sits at (see "What the
+  vendor bootloader sets up before starting the app").
 - The Light relies on the chip's internal pull-ups for its buttons and its two
   strap pins. The firmware turns them on, as the vendor bootloader does for the
   straps.
