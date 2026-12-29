@@ -162,6 +162,14 @@ Notes:
 | **X** | Nintendo Switch | `0f0d:0092` HORI POKKEN CONTROLLER |
 | **C-Down** | Configurator (serial) | `239a:cafe` CDC serial port |
 | **C-Left** | N64 (console mode, forced) | none: not a USB device |
+| **Mod X** | NES (console mode). Not usable on this board | none: not a USB device |
+| **Mod Y** | SNES (console mode). Not usable on this board | none: not a USB device |
+
+**Do not hold Mod X or Mod Y while plugging in.** Those two holds come from
+HayBox's default config and select the NES and SNES backends, whose lines are
+not wired on the Frame1. From reading the code, the controller then does
+nothing until it is unplugged and plugged in again; this has not been tried on
+a board.
 
 (The Configurator hold is **C-Down** in this tree, matching its RP2040 boards;
 upstream HayBox uses Start.) **Up** is reserved: it enters the DFU bootloader
@@ -424,8 +432,12 @@ above it at `0x08020000`. To flash:
 
 A bad flash of the app cannot brick the board: hold **Up** at power-on and
 flash again. That only holds while everything you write through this
-bootloader stays inside the app area (`0x08020000`-`0x0807BFFF`). Flashing
-`firmware.bin` or `firmware.hex` as described here always does.
+bootloader stays inside the app area (`0x08020000`-`0x0807BFFF`) **and the
+file is no larger than 131,072 bytes (128 KB)**. A larger file erases the
+bootloader's first page even though it starts at the right address (see
+[Never write outside the app area through the hold-Up bootloader](#never-write-outside-the-app-area-through-the-hold-up-bootloader)).
+The normal build is about 105 KB, so `firmware.bin` or `firmware.hex` flashed
+as described here stays inside; check the size of anything you have added to.
 
 DFU can also be entered without replugging: in configurator mode, a
 configurator's "Reboot to bootloader" command (in remapp.ing: the Power button)
@@ -458,7 +470,9 @@ drivers for the DFU device and conflict):
   with `firmware.bin` you must set Start address `0x08020000`), tick Verify,
   Start Programming. Re-plug when done.
 - **dfu-util**. With the board in DFU, run Zadig once and install **WinUSB**
-  on "STM32 BOOTLOADER", then: `dfu-util -a 0 -s 0x08020000 -D firmware.bin`.
+  on the DFU device, then: `dfu-util -a 0 -s 0x08020000 -D firmware.bin`.
+  Zadig lists it as "STM32 DownLoad Firmware Update" when entered by holding
+  Up, and as "STM32 BOOTLOADER" when it is the chip's ROM bootloader.
 
 On Windows a bare plug-in (XInput) is recognised as an Xbox 360 controller and
 works in Dolphin through its native XInput backend with no extra mapping.
@@ -498,8 +512,12 @@ stored in the bootloader at `0x08008978`. It applies to boards that show up as
 `STM32 DownLoad Firmware Update` with Up held; other Frame1s may have a
 different bootloader.
 
-Space is not a constraint: the app area is 368 KB, with more than 260 KB free.
-Leave the blank part of the bootloader area alone.
+The app area is 368 KB, with more than 260 KB free, but only the first 128 KB
+of it can be flashed through the hold-Up bootloader: a file over 131,072 bytes
+makes it erase its own first page (see
+[below](#never-write-outside-the-app-area-through-the-hold-up-bootloader)).
+A larger build has to go through the ST ROM bootloader. Leave the blank part
+of the bootloader area alone.
 
 Other memory in the chip (sizes and addresses from ST's documentation for the
 STM32F303xE):
