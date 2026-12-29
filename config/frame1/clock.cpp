@@ -7,11 +7,10 @@
  * reset state before main() runs, so the port must bring the PLL up itself - it
  * cannot inherit the bootloader's already-running clock.
  *
- * This overrides the WEAK SystemClock_Config() supplied by the nucleo_f303ze
- * variant, which assumes an HSE *bypass* (an external clock fed from the
- * on-board ST-Link). The Frame1 instead has a real 8 MHz HSE *crystal*, so a
- * bypass config would never start the oscillator and would hang in the HAL
- * error handler. We configure the clock tree the Frame1 actually uses - the
+ * This overrides the WEAK SystemClock_Config() supplied by the board's variant
+ * (STM32F3xx/F303V(D-E)(H-T), see boards/frame1.json), which runs the PLL from
+ * the chip's internal oscillator (HSI). The Frame1 has a real 8 MHz HSE
+ * *crystal*, so we configure the clock tree the Frame1 actually uses - the
  * same one its bootloader sets up:
  *
  *     HSE 8 MHz (crystal) -> PLL x9 -> 72 MHz  SYSCLK / HCLK

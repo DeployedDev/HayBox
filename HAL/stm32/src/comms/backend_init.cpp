@@ -28,7 +28,8 @@
  * backends (GameCube, N64, NES, SNES). The plug-in button holds and defaults
  * come from config_defaults.hpp and match stock HayBox: XInput by default, hold
  * Z for DInput, hold X for Nintendo Switch, hold Start for the Configurator;
- * otherwise console detection picks the backend. As on the pico, an unknown
+ * otherwise console detection picks the backend. One hold is a Frame1
+ * addition: C-Left starts the N64 backend directly. As on the pico, an unknown
  * backend id falls back to the Configurator.
  *
  * The RP2040 version also checks the watchdog SCRATCH registers for a backend

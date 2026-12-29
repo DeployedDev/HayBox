@@ -45,8 +45,10 @@
 // ---------------------------------------------------------------------------
 // Spare flash page used to carry the hunt result across to the report session.
 // 0x08040000 is in the large gap between the app (0x08020000, ~100 KB) and the
-// config region (0x0807C000); DFU only erases the app's own pages and config
-// saves only touch 0x0807C000+, so this page is never otherwise written.
+// config region (0x0807C000); config saves only touch 0x0807C000+, so the
+// firmware never otherwise writes this page. Flashing through the hold-Up
+// bootloader does erase it: that bootloader erases 384 KB from 0x08020000 (see
+// the README), so a stored result does not survive a reflash that way.
 // ---------------------------------------------------------------------------
 namespace {
 

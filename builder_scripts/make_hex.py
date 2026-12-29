@@ -2,7 +2,7 @@
 
 PlatformIO produces firmware.bin for dfu-util. An Intel HEX image is more
 convenient for GUI flashers: it embeds the load address (0x08020000, the app
-region above the Frame1's protected DFU bootloader), so tools such as the
+region above the Frame1's DFU bootloader), so tools such as the
 Frame1 firmware updater or STM32CubeProgrammer place it correctly without the
 user typing an address.
 
